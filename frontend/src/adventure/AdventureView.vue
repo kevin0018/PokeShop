@@ -165,8 +165,17 @@ watch([() => route.fullPath, () => game.trainer?.username], () => {
   pcDialog.value?.close()
   box.value = 0
 })
+const battleReturn = ref<HTMLButtonElement>()
+watch(battleReturn, (button) => {
+  if (button && document.activeElement === document.body) button.focus({ preventScroll: true })
+})
 const historyDialog = ref<HTMLDialogElement>()
 const history = computed(() => [...(displayed.value?.history ?? [])].reverse())
+// A finished battle has no next command. Use the turn the server recorded in the log.
+const visibleTurn = computed(() => {
+  const battle = displayed.value
+  return battle?.status === 'active' ? battle.turn : (history.value[0]?.turn ?? battle?.turn)
+})
 watch(
   () => game.battle?.id,
   () => historyDialog.value?.close(),
@@ -354,9 +363,7 @@ async function confirmDeposit() {
     const target = cell ?? pc.querySelector<HTMLElement>('.pc-save')
     target?.focus()
   } else {
-    const slot = teamSlots.value?.querySelectorAll<HTMLElement>('.team-slot')[index]
-    const target = slot?.querySelector<HTMLElement>('.empty-slot-access') ?? slot
-    target?.focus()
+    focusSlot(index)
   }
 }
 
@@ -401,6 +408,27 @@ function backToGyms() {
 const draggedSlot = ref<number | null>(null)
 const dropTarget = ref<number | null>(null)
 const teamSlots = ref<HTMLElement>()
+const focusedSlot = ref(0)
+
+function focusSlot(index: number) {
+  const slot = teamSlots.value?.querySelectorAll<HTMLElement>('.team-slot')[index]
+  const target = slot?.querySelector<HTMLElement>('.empty-slot-access') ?? slot
+  target?.focus()
+}
+
+// The add button and the edit actions can disappear while they have focus.
+async function restoreTeamFocus() {
+  await nextTick()
+  const pc = pcDialog.value
+  const active = document.activeElement
+  if (!pc?.open && (active === document.body || pc?.contains(active))) focusSlot(focusedSlot.value)
+}
+
+function onPcClose() {
+  pcDrag.value = null
+  void restoreTeamFocus()
+}
+
 async function moveSlot(from: number, to: number, focus = false) {
   if (game.active || blocked.value || from < 0 || from >= draft.value.length) return
   to = Math.max(0, Math.min(to, draft.value.length - 1))
@@ -412,7 +440,7 @@ async function moveSlot(from: number, to: number, focus = false) {
   saved.value = false
   if (focus) {
     await nextTick()
-    teamSlots.value?.querySelectorAll<HTMLElement>('.team-slot')[to]?.focus()
+    focusSlot(to)
   }
 }
 function startDrag(event: DragEvent, index: number) {
@@ -438,12 +466,13 @@ function dropSlot(index: number) {
   endDrag()
 }
 
-function discardOrder() {
+function discardOrder(event: MouseEvent) {
   draft.value = [...(game.trainer?.team ?? [])]
   saved.value = false
+  if (event.detail === 0) void restoreTeamFocus()
 }
 
-async function saveTeam() {
+async function saveTeam(event: MouseEvent) {
   if (!dirty.value || !game.trainer || game.active || blocked.value || saving.value) return
   saving.value = true
   saved.value = false
@@ -452,6 +481,7 @@ async function saveTeam() {
     saved.value = !!result && !dirty.value
   } finally {
     saving.value = false
+    if (event.detail === 0) await restoreTeamFocus()
   }
 }
 
@@ -779,11 +809,11 @@ async function play(action: BattleAction) {
               <button
                 class="turn-history-button"
                 :disabled="blocked"
-                :aria-label="t('adventure.viewHistory', { turn: displayed.turn })"
+                :aria-label="t('adventure.viewHistory', { turn: visibleTurn })"
                 aria-haspopup="dialog"
                 @click="historyDialog?.showModal()"
               >
-                <strong>{{ t('adventure.turn', { turn: displayed.turn }) }}</strong>
+                <strong>{{ t('adventure.turn', { turn: visibleTurn }) }}</strong>
                 <span
                   ><History :size="16" aria-hidden="true" /><span class="history-label">{{
                     t('adventure.history')
@@ -826,7 +856,12 @@ async function play(action: BattleAction) {
                   {{ trainingSummary }}
                 </p>
               </div>
-              <button class="button primary" :disabled="blocked" @click="backToGyms">
+              <button
+                ref="battleReturn"
+                class="battle-return"
+                :disabled="blocked"
+                @click="backToGyms"
+              >
                 {{ t('adventure.backToGyms') }}
               </button>
             </div>
@@ -921,6 +956,7 @@ async function play(action: BattleAction) {
                       ? name(member) + ' · ' + t('adventure.slot', { number: i + 1 })
                       : undefined
                   "
+                  @focusin="focusedSlot = i"
                   @dragstart="startDrag($event, i)"
                   @dragend="endDrag"
                   @dragover.prevent="dropTarget = Math.min(i, draft.length - 1)"
@@ -1205,7 +1241,8 @@ async function play(action: BattleAction) {
   </section>
   <dialog
     ref="historyDialog"
-    class="sale-dialog history-dialog turn-sheet"
+    class="turn-sheet"
+    :data-type="gym?.type"
     aria-labelledby="history-title"
   >
     <div class="history-heading">
@@ -1234,7 +1271,7 @@ async function play(action: BattleAction) {
   </dialog>
   <dialog
     ref="pcDialog"
-    @close="pcDrag = null"
+    @close="onPcClose"
     class="sale-dialog pc-dialog"
     aria-labelledby="pc-title"
   >

@@ -207,3 +207,46 @@ test('selling a member preserves unrelated draft edits until undo', async ({ pag
     { pokemon_id: 1, request_id: expect.any(String) },
   ])
 })
+
+test('the saved message leaves mobile team controls uncovered', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const writes = await openCenter(page)
+  const slots = page.locator('.team-slot')
+  await slots.first().press('Alt+ArrowRight')
+  await page.getByRole('button', { name: 'Guardar equipo', exact: true }).click()
+  const status = page.locator('.team-save [role="status"]')
+  await expect(status).toHaveText('Equipo guardado')
+  await slots.nth(1).evaluate((slot) => slot.scrollIntoView({ block: 'end', behavior: 'instant' }))
+  const bottom = await slots.last().evaluate((slot) => slot.getBoundingClientRect().bottom)
+  expect((await status.boundingBox())!.y).toBeGreaterThanOrEqual(bottom)
+  expect(writes).toHaveLength(1)
+})
+
+test('keyboard focus returns to the edited slot after saving or undoing an edit', async ({
+  page,
+}) => {
+  const writes = await openCenter(page)
+  const slots = page.locator('.team-slot')
+  await slots.first().press('Alt+ArrowRight')
+  await page.getByRole('button', { name: 'Guardar equipo', exact: true }).press('Enter')
+  await expect(page.locator('.team-save [role="status"]')).toHaveText('Equipo guardado')
+  await expect(slots.nth(1)).toBeFocused()
+  await page.keyboard.press('Alt+ArrowLeft')
+  await page.getByRole('button', { name: 'Deshacer cambios' }).press('Enter')
+  await expect(slots.first()).toBeFocused()
+  await expect(slots.first()).toContainText('Charmander')
+  expect(writes).toHaveLength(1)
+})
+
+test('closing the PC returns focus to the slot even when its add button was replaced', async ({
+  page,
+}) => {
+  const writes = await openCenter(page)
+  const slot = page.locator('.team-slot').nth(2)
+  await slot.getByRole('button').press('Enter')
+  await page.getByRole('button', { name: 'Seleccionar a Squirtle' }).press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(slot).toContainText('Squirtle')
+  await expect(slot).toBeFocused()
+  expect(writes).toHaveLength(0)
+})

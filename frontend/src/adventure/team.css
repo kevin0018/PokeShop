@@ -357,9 +357,6 @@
 }
 .team-save {
   justify-content: flex-end;
-  position: sticky;
-  bottom: 10px;
-  z-index: 4;
   font-size: 13px;
   font-weight: 650;
   color: var(--purple);
@@ -368,6 +365,9 @@
   margin-top: 16px;
 }
 .team-save.dirty {
+  position: sticky;
+  bottom: 10px;
+  z-index: 4;
   padding: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
