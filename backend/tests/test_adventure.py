@@ -8,6 +8,7 @@ import unittest
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -492,6 +493,33 @@ class AdventureAPITests(unittest.TestCase):
             "surrendered",
         )
 
+    def test_condition_is_recorded_once_and_cleared_for_the_next_battle(self):
+        self.setup_team()
+        battle = self.post("battles", {"gym_id": 1}).json()
+        path = f'battles/{battle["id"]}/turns'
+        action = {
+            "revision": 0,
+            "kind": "move",
+            "move": "sludge-bomb",
+            "condition": "burn",
+        }
+        with patch("src.adventure.battle.random.SystemRandom") as source:
+            source.return_value.random.return_value = 0.5
+            source.return_value.randint.return_value = 1
+            result = self.post(path, action).json()
+            source.reset_mock()
+            self.assertEqual(self.post(path, action).status_code, 409)
+            source.assert_not_called()
+        self.assertEqual(result["opponent"][0]["condition"], "poison")
+        self.assertEqual(result["events"][-1]["kind"], "residual")
+        self.assertEqual(result["events"][-1]["hp"], result["opponent"][0]["hp"])
+        self.post(path, {"revision": 1, "kind": "surrender"})
+        next_battle = self.post("battles", {"gym_id": 1}).json()
+        self.assertIsNone(next_battle["opponent"][0]["condition"])
+        replay = self.client.get(f'/api/v1/adventure/battles/{battle["id"]}').json()
+        self.assertEqual(replay["history"][0]["events"], result["events"])
+        self.assertEqual(len(replay["history"]), 2)
+
     def test_first_victory_awards_once_and_unlocks_next_gym(self):
         self.setup_team()
 
@@ -564,6 +592,16 @@ class AdventureAPITests(unittest.TestCase):
         self.assertEqual(
             self.post("evolutions", dict(request, pokemon_id=4)).status_code, 404
         )
+
+        async def change_target_price():
+            async with self.db.begin() as conn:
+                await conn.execute(
+                    text(
+                        "UPDATE pokemon SET data=jsonb_set(data,'{stats,hp}','90') WHERE id=2"
+                    )
+                )
+
+        self.run_async(change_target_price())
         self.win_training_battle()
         self.assertEqual(
             self.post("evolutions", dict(request, target_id=3)).status_code, 422
@@ -581,6 +619,7 @@ class AdventureAPITests(unittest.TestCase):
         self.assertEqual(me["team"], [2, 7])
         member = next(p for p in me["collection"] if p["id"] == 2)
         self.assertEqual(member["level"], 51)
+        self.assertEqual((member["price"], member["sale_price"]), (280, 100))
         self.assertEqual(member["evolutions"], [{"id": 3, "level": 53, "ready": False}])
         self.assertEqual(me["credits"], 750)
         self.assertEqual(self.post("purchases", {"pokemon_id": 8}).status_code, 200)
