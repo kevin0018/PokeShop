@@ -3,6 +3,7 @@ import { expect, test, type Page, type Request } from '@playwright/test'
 async function checkBattleWidths(page: Page) {
   const arena = page.locator('.battle-arena')
   const moves = page.locator('.battle-moves button')
+  await expect(moves.locator('.move-glyph[aria-hidden="true"]')).toHaveCount(4)
   const gauges = arena.getByRole('progressbar', { name: /.+: \d+ (?:de|of) \d+ (?:PS|HP)$/ })
   for (const width of [320, 375, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })
@@ -359,6 +360,31 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await forfeit.click()
   const confirmation = page.getByRole('dialog', { name: '¿Abandonar este combate?' })
   await expect(confirmation.getByRole('button', { name: 'Seguir luchando' })).toBeFocused()
+  const fieldColor = await page
+    .locator('.battle-screen')
+    .evaluate((el) => getComputedStyle(el).backgroundColor)
+  await expect(confirmation).toHaveCSS('background-color', fieldColor)
+  await page.screenshot({ path: testInfo.outputPath('forfeit-mobile.png') })
+  for (const [width, height] of [
+    [320, 568],
+    [667, 375],
+    [1600, 500],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const clipped = await confirmation.evaluate(
+      (el) =>
+        el.scrollWidth > el.clientWidth ||
+        [...el.querySelectorAll('button')].some(
+          (button) =>
+            button.scrollWidth > button.clientWidth ||
+            button.getBoundingClientRect().bottom > innerHeight,
+        ),
+    )
+    expect(clipped, `Forfeit choices at ${width}×${height}`).toBe(false)
+  }
+  await page.screenshot({ path: testInfo.outputPath('forfeit-desktop.png') })
+  await page.setViewportSize({ width: 320, height: 740 })
   await page.keyboard.press('Escape')
   await expect(forfeit).toBeFocused()
   await page.getByRole('button', { name: 'Luchar', exact: true }).click()
@@ -433,7 +459,14 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   ).toBeVisible()
   await expect(page.locator('.battle-result')).toContainText('Subida de nivel')
   await expect(page.getByText('Has ganado 150 créditos.', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Ver historial: turno 3', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Volver a los gimnasios', exact: true }),
+  ).toBeFocused()
+  await page.getByRole('button', { name: 'Ver historial: turno 2', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Historial del combate' })).toHaveCSS(
+    'background-color',
+    fieldColor,
+  )
   await expect(page.locator('.history-turn')).toHaveCount(2)
   await page.screenshot({ path: testInfo.outputPath('history-desktop.png'), fullPage: true })
   await page.setViewportSize({ width: 375, height: 900 })

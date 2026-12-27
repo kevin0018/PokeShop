@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BattleSprite from './BattleSprite.vue'
+import MoveGlyph from './MoveGlyph.vue'
 import type { Fighter, Move } from './store'
 
 export type BattleAction =
@@ -87,13 +88,14 @@ watch(
       <button
         v-for="move in player.moves"
         :key="move.id"
-        class="pokemon-palette"
+        class="battle-move"
         :data-type="move.type"
         :disabled="blocked || move.pp <= 0"
         :aria-label="t('adventure.move', { name: move.names[locale] })"
         :aria-describedby="'move-' + move.id"
         @click="emit('play', { kind: 'move', move: move.id })"
       >
+        <MoveGlyph :type="move.type" />
         <strong>{{ move.names[locale] }}</strong>
         <span :id="'move-' + move.id" class="move-details">
           <span class="move-type">{{ t('types.' + move.type) }}</span>
@@ -152,12 +154,14 @@ watch(
     </div>
     <dialog
       ref="leaveDialog"
-      class="sale-dialog leave-confirm"
+      class="leave-confirm"
       aria-labelledby="leave-title"
       aria-describedby="leave-help"
     >
-      <h2 id="leave-title">{{ t('adventure.confirmSurrender') }}</h2>
-      <p id="leave-help">{{ t('adventure.surrenderHelp') }}</p>
+      <div class="leave-question">
+        <h2 id="leave-title">{{ t('adventure.confirmSurrender') }}</h2>
+        <p id="leave-help">{{ t('adventure.surrenderHelp') }}</p>
+      </div>
       <div class="leave-actions">
         <button autofocus @click="leaveDialog?.close()">
           {{ t('adventure.cancel') }}

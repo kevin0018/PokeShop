@@ -165,8 +165,17 @@ watch([() => route.fullPath, () => game.trainer?.username], () => {
   pcDialog.value?.close()
   box.value = 0
 })
+const battleReturn = ref<HTMLButtonElement>()
+watch(battleReturn, (button) => {
+  if (button && document.activeElement === document.body) button.focus({ preventScroll: true })
+})
 const historyDialog = ref<HTMLDialogElement>()
 const history = computed(() => [...(displayed.value?.history ?? [])].reverse())
+// A finished battle has no next command. Use the turn the server recorded in the log.
+const visibleTurn = computed(() => {
+  const battle = displayed.value
+  return battle?.status === 'active' ? battle.turn : (history.value[0]?.turn ?? battle?.turn)
+})
 watch(
   () => game.battle?.id,
   () => historyDialog.value?.close(),
@@ -779,11 +788,11 @@ async function play(action: BattleAction) {
               <button
                 class="turn-history-button"
                 :disabled="blocked"
-                :aria-label="t('adventure.viewHistory', { turn: displayed.turn })"
+                :aria-label="t('adventure.viewHistory', { turn: visibleTurn })"
                 aria-haspopup="dialog"
                 @click="historyDialog?.showModal()"
               >
-                <strong>{{ t('adventure.turn', { turn: displayed.turn }) }}</strong>
+                <strong>{{ t('adventure.turn', { turn: visibleTurn }) }}</strong>
                 <span
                   ><History :size="16" aria-hidden="true" /><span class="history-label">{{
                     t('adventure.history')
@@ -826,7 +835,12 @@ async function play(action: BattleAction) {
                   {{ trainingSummary }}
                 </p>
               </div>
-              <button class="button primary" :disabled="blocked" @click="backToGyms">
+              <button
+                ref="battleReturn"
+                class="battle-return"
+                :disabled="blocked"
+                @click="backToGyms"
+              >
                 {{ t('adventure.backToGyms') }}
               </button>
             </div>
@@ -1205,7 +1219,8 @@ async function play(action: BattleAction) {
   </section>
   <dialog
     ref="historyDialog"
-    class="sale-dialog history-dialog turn-sheet"
+    class="turn-sheet"
+    :data-type="gym?.type"
     aria-labelledby="history-title"
   >
     <div class="history-heading">
