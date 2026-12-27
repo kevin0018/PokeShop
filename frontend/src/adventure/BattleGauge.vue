@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Fighter } from './store'
 
-const props = defineProps<{ member: Fighter; roster: Fighter[]; trainer: string }>()
+const props = defineProps<{ member: Fighter; roster: Fighter[] }>()
 const { t, locale } = useI18n()
 const name = computed(() => props.member.names[locale.value] || props.member.name)
 const available = computed(() => props.roster.filter((fighter) => fighter.hp > 0).length)
@@ -13,7 +13,7 @@ const health = computed(() => props.member.hp / props.member.max_hp)
 <template>
   <div class="fighter-hud" :data-health="health <= 0.2 ? 'low' : health <= 0.5 ? 'mid' : 'high'">
     <div class="fighter-owner">
-      {{ trainer }}
+      <slot />
       <span
         role="img"
         :aria-label="t('adventure.remaining', { current: available, total: roster.length })"

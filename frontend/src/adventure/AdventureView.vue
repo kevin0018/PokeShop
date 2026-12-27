@@ -17,7 +17,6 @@ import {
   ArrowRight,
   Coins,
   History,
-  Radio,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-vue-next'
@@ -703,31 +702,6 @@ async function play(action: BattleAction) {
     <template v-else>
       <template v-if="arenaOpen && displayed && player && opponent">
         <div class="battle-screen">
-          <header ref="arenaHeading" tabindex="-1" class="gym-intro">
-            <TrainerPortrait v-if="gym" :gym-id="gym.id" :leader="gym.leader" aria-hidden="true" />
-            <div>
-              <p>{{ gym?.names[locale] }}</p>
-              <h1>{{ gym?.leader }}</h1>
-            </div>
-            <img
-              v-if="gym"
-              class="gym-insignia"
-              :src="`/studio/badges/${gym.id}.png`"
-              alt=""
-              width="42"
-              height="42"
-            />
-            <button
-              class="turn-history-button"
-              :disabled="blocked"
-              :aria-label="t('adventure.viewHistory', { turn: displayed.turn })"
-              aria-haspopup="dialog"
-              @click="historyDialog?.showModal()"
-            >
-              <strong>{{ t('adventure.turn', { turn: displayed.turn }) }}</strong>
-              <span><History :size="16" aria-hidden="true" />{{ t('adventure.history') }}</span>
-            </button>
-          </header>
           <div
             class="battle-arena pokemon-palette"
             :class="motion"
@@ -737,17 +711,6 @@ async function play(action: BattleAction) {
             :aria-busy="blocked"
           >
             <GymBackdrop :type="gym?.type" />
-            <svg
-              class="battle-track"
-              viewBox="0 0 1000 500"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path d="M0 204H1000M0 375H1000M500 204V500M325 204L0 500M675 204L1000 500" />
-              <ellipse cx="500" cy="375" rx="120" ry="43" />
-              <ellipse class="battle-platform" cx="740" cy="247" rx="174" ry="30" />
-              <ellipse class="battle-platform" cx="250" cy="490" rx="244" ry="56" />
-            </svg>
             <MoveEffect ref="moveEffect" />
             <i v-if="transfer?.phase === 'opening'" class="throwing-player" aria-hidden="true"></i>
             <i
@@ -757,12 +720,19 @@ async function play(action: BattleAction) {
               class="party-ball"
               aria-hidden="true"
             ></i>
-            <BattleGauge
-              class="enemy-hud"
-              :member="opponent"
-              :roster="displayed.opponent"
-              :trainer="gym?.leader ?? ''"
-            />
+            <BattleGauge class="enemy-hud" :member="opponent" :roster="displayed.opponent">
+              <h1 ref="arenaHeading" tabindex="-1">
+                <TrainerPortrait
+                  v-if="gym"
+                  :gym-id="gym.id"
+                  :leader="gym.leader"
+                  aria-hidden="true"
+                />
+                <span
+                  >{{ gym?.leader }} <small>{{ gym?.names[locale] }}</small></span
+                >
+              </h1>
+            </BattleGauge>
             <BattleSprite
               class="battle-sprite enemy-sprite"
               :class="{ fainted: !opponent.hp }"
@@ -779,39 +749,48 @@ async function play(action: BattleAction) {
               :name="name(player)"
               :fallback="player.front"
             />
-            <BattleGauge
-              class="player-hud"
-              :member="player"
-              :roster="displayed.player"
-              :trainer="t('adventure.you')"
-            />
+            <BattleGauge class="player-hud" :member="player" :roster="displayed.player">
+              <span>{{ t('adventure.you') }}</span>
+            </BattleGauge>
           </div>
           <div class="battle-console">
-            <div
-              class="battle-log"
-              role="log"
-              aria-live="polite"
-              aria-atomic="true"
-              :aria-label="t('adventure.battleLog')"
-            >
-              <Radio :size="21" aria-hidden="true" />
-              <p v-if="transfer?.phase === 'opening'">
-                {{ t('adventure.sendFirst', { name: name(player) }) }}
-              </p>
-              <p v-else-if="transfer?.phase === 'recall'">
-                {{
-                  t('adventure.recall', {
-                    name: name(transfer.side === 'player' ? player : opponent),
-                  })
-                }}
-              </p>
-              <p v-else-if="latest">
-                <strong>{{ eventActor(latest) }}</strong>
-                {{ eventText(latest) }}
-              </p>
-              <p v-else-if="blocked">{{ t('adventure.processing') }}</p>
-              <p v-else>{{ t('adventure.commandPrompt', { name: name(player) }) }}</p>
-            </div>
+            <header class="gym-intro">
+              <div
+                class="battle-log"
+                role="log"
+                aria-live="polite"
+                aria-atomic="true"
+                :aria-label="t('adventure.battleLog')"
+              >
+                <p v-if="transfer?.phase === 'opening'">
+                  {{ t('adventure.sendFirst', { name: name(player) }) }}
+                </p>
+                <p v-else-if="transfer?.phase === 'recall'">
+                  {{
+                    t('adventure.recall', {
+                      name: name(transfer.side === 'player' ? player : opponent),
+                    })
+                  }}
+                </p>
+                <p v-else-if="latest">{{ eventText(latest) }}</p>
+                <p v-else-if="blocked">{{ t('adventure.processing') }}</p>
+                <p v-else>{{ t('adventure.commandPrompt', { name: name(player) }) }}</p>
+              </div>
+              <button
+                class="turn-history-button"
+                :disabled="blocked"
+                :aria-label="t('adventure.viewHistory', { turn: displayed.turn })"
+                aria-haspopup="dialog"
+                @click="historyDialog?.showModal()"
+              >
+                <strong>{{ t('adventure.turn', { turn: displayed.turn }) }}</strong>
+                <span
+                  ><History :size="16" aria-hidden="true" /><span class="history-label">{{
+                    t('adventure.history')
+                  }}</span></span
+                >
+              </button>
+            </header>
             <BattleOrders
               v-if="displayed.status === 'active'"
               :blocked="blocked"
@@ -828,7 +807,13 @@ async function play(action: BattleAction) {
                 height="52"
               />
               <div>
-                <h2>{{ t(`adventure.${displayed.status}`) }}</h2>
+                <h2>
+                  {{
+                    displayed.status === 'won' && displayed.reward
+                      ? t('adventure.won')
+                      : t(`adventure.results.${displayed.status}`)
+                  }}
+                </h2>
                 <p v-if="displayed.status === 'won'">
                   {{
                     displayed.reward
@@ -840,7 +825,6 @@ async function play(action: BattleAction) {
                   {{ t('adventure.levelUp') }}
                   {{ trainingSummary }}
                 </p>
-                <p>{{ t('adventure.recovered') }}</p>
               </div>
               <button class="button primary" :disabled="blocked" @click="backToGyms">
                 {{ t('adventure.backToGyms') }}

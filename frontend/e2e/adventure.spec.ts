@@ -1,10 +1,42 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 
 async function checkBattleWidths(page: Page) {
+  const arena = page.locator('.battle-arena')
+  const moves = page.locator('.battle-moves button')
+  const gauges = arena.getByRole('progressbar', { name: /.+: \d+ (?:de|of) \d+ (?:PS|HP)$/ })
   for (const width of [320, 375, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    for (const button of await page.locator('.battle-moves button').all()) {
+    await expect(gauges).toHaveCount(2)
+    await expect(moves.first()).toBeVisible()
+    const overflow = await arena.or(moves).evaluateAll((elements) =>
+      elements
+        .filter((el) => {
+          const box = el.getBoundingClientRect()
+          const parent = el.parentElement!.getBoundingClientRect()
+          return (
+            box.left < Math.max(parent.left, 0) - 1 ||
+            box.right > Math.min(parent.right, innerWidth) + 1 ||
+            (el.matches('button') && el.scrollWidth > el.clientWidth + 1)
+          )
+        })
+        .map((el) => el.getAttribute('aria-label') || el.className),
+    )
+    expect(overflow, `Horizontal overflow at ${width}px`).toEqual([])
+    const borders = await page
+      .locator('.battle-screen, .fighter-hud, .battle-moves button')
+      .evaluateAll((elements) =>
+        elements
+          .filter((el) => {
+            const style = getComputedStyle(el)
+            const edges = [style.borderTopWidth, style.borderLeftWidth, style.borderRightWidth]
+            if (!el.matches('button')) edges.push(style.borderBottomWidth)
+            return edges.some((edge) => parseFloat(edge) > 0)
+          })
+          .map((el) => el.getAttribute('aria-label') || el.className),
+      )
+    expect(borders, `Decorative borders at ${width}px`).toEqual([])
+    for (const button of await moves.all()) {
       const box = await button.boundingBox()
       expect(box!.height).toBeGreaterThanOrEqual(44)
     }
@@ -277,6 +309,12 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.keyboard.press('Escape')
   await expect(forfeit).toBeFocused()
   await page.getByRole('button', { name: 'Luchar', exact: true }).click()
+  await forfeit.focus()
+  await page.keyboard.press('Tab')
+  const firstMove = page.locator('.battle-moves button').first()
+  await expect(firstMove).toBeFocused()
+  await expect(firstMove).not.toHaveCSS('outline-style', 'none')
+  await expect(firstMove).not.toHaveCSS('outline-width', '0px')
   await expect(page.locator('.gym-intro')).toContainText('Turno 1')
   expect(commandRequests).not.toContainEqual(expect.stringMatching(/^POST .*\/turns$/))
   page.off('request', recordTurn)

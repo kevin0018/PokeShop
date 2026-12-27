@@ -948,7 +948,6 @@
   width: min(86vw, 420px);
   color: #fff5dc;
   background: #263748;
-  border: 4px solid #738b98;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1553,7 +1552,6 @@
 }
 .leader-line {
   margin: 0;
-  border-top: 3px solid #d7ad6c;
   background: #fff5da;
   color: #233a42;
   padding: 12px 15px;
@@ -1761,8 +1759,9 @@
   --arc-y: 39%;
 }
 .battle-arena[data-transfer='opening'] {
-  --hand-x: 27%;
-  --hand-y: calc(100% - 16cqw);
+  --throw-width: min(29cqw, 82cqh);
+  --hand-x: calc(var(--throw-width) * 0.93);
+  --hand-y: calc(100% - var(--throw-width) * 0.55);
   --arc-x: 35%;
   --arc-y: 35%;
 }
@@ -1789,7 +1788,7 @@
   z-index: 1;
   left: 0;
   bottom: 0;
-  width: 29%;
+  width: var(--throw-width);
   aspect-ratio: 1;
   background: url('/studio/gyms/player-throw.png') center top/100% 500% no-repeat;
   image-rendering: pixelated;
