@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { X } from 'lucide-vue-next'
+import { ArrowRight, ChevronsUp, X } from 'lucide-vue-next'
+import BattleSprite from './BattleSprite.vue'
 import { useAdventureStore, type Companion } from './store'
 
 defineProps<{ disabled: boolean; errorText: string }>()
@@ -11,6 +12,7 @@ const { t, locale } = useI18n()
 const dialog = ref<HTMLDialogElement>()
 const choice = ref<{ source: Companion; target: Companion }>()
 const success = ref('')
+const selectedId = ref<number>()
 const name = (p: Companion) => p.names[locale.value] || p.name
 const options = computed(() =>
   (game.trainer?.collection ?? []).flatMap((source) =>
@@ -20,10 +22,20 @@ const options = computed(() =>
     }),
   ),
 )
-function openDesk() {
+const readyCount = computed(
+  () => new Set(options.value.filter((o) => o.ready).map((o) => o.source.id)).size,
+)
+const visibleOptions = computed(() =>
+  selectedId.value ? options.value.filter((o) => o.source.id === selectedId.value) : options.value,
+)
+function openDesk(id?: number) {
+  selectedId.value = id
+  const ready = visibleOptions.value.filter((option) => option.ready)
+  choice.value = id && ready.length === 1 ? ready[0] : undefined
   success.value = ''
   dialog.value?.showModal()
 }
+defineExpose({ openDesk })
 async function confirm() {
   if (!choice.value) return
   const { source, target } = choice.value
@@ -32,6 +44,7 @@ async function confirm() {
     target_id: target.id,
   })
   choice.value = undefined
+  selectedId.value = undefined
   if (result) {
     success.value = t('adventure.evolved', { source: name(source), target: name(target) })
     emit('evolved')
@@ -42,13 +55,13 @@ async function confirm() {
 <template>
   <button
     v-if="options.length"
-    class="button secondary"
+    class="button secondary evolution-trigger"
     aria-haspopup="dialog"
     :disabled="disabled"
-    @click="openDesk"
+    @click="openDesk()"
   >
-    {{ t('adventure.evolutions') }}
-    <span v-if="options.some((o) => o.ready)"> · {{ t('adventure.ready') }}</span>
+    <ChevronsUp :size="18" aria-hidden="true" />{{ t('adventure.evolutions') }}
+    <b v-if="readyCount" :title="t('adventure.ready')">{{ readyCount }}</b>
   </button>
   <dialog
     ref="dialog"
@@ -68,6 +81,19 @@ async function confirm() {
     </div>
     <p v-if="game.error" role="alert">{{ errorText }}</p>
     <template v-if="choice">
+      <div class="evolution-preview">
+        <BattleSprite
+          :id="choice.source.id"
+          :name="name(choice.source)"
+          :src="choice.source.image_url"
+        />
+        <ArrowRight :size="22" aria-hidden="true" />
+        <BattleSprite
+          :id="choice.target.id"
+          :name="name(choice.target)"
+          :src="choice.target.image_url"
+        />
+      </div>
       <p>
         {{
           t('adventure.evolutionWarning', {
@@ -76,7 +102,11 @@ async function confirm() {
           })
         }}
       </p>
-      <button class="button secondary" :disabled="game.busy" @click="choice = undefined">
+      <button
+        class="button secondary"
+        :disabled="game.busy"
+        @click="selectedId && visibleOptions.length === 1 ? dialog?.close() : (choice = undefined)"
+      >
         {{ t('adventure.cancelSale') }}
       </button>
       <button class="button primary" :disabled="disabled" @click="confirm">
@@ -85,9 +115,9 @@ async function confirm() {
     </template>
     <template v-else>
       <p v-if="success" role="status">{{ success }}</p>
-      <p v-if="options.length">{{ t('adventure.evolutionHelp') }}</p>
+      <p v-if="options.length && !selectedId">{{ t('adventure.evolutionHelp') }}</p>
       <button
-        v-for="option in options"
+        v-for="option in visibleOptions"
         :key="option.id"
         class="evolution-row"
         :disabled="disabled || !option.ready"
@@ -96,13 +126,25 @@ async function confirm() {
         "
         @click="choice = option"
       >
-        <span
-          >{{ name(option.source) }}
+        <span class="evolution-pokemon">
+          <BattleSprite
+            :id="option.source.id"
+            :name="name(option.source)"
+            :src="option.source.image_url"
+            aria-hidden="true"
+          />
+          {{ name(option.source) }}
           <small>{{ t('adventure.level', { level: option.source.level }) }}</small></span
         >
         <span aria-hidden="true">→</span>
-        <span
-          >{{ name(option.target) }}
+        <span class="evolution-pokemon">
+          <BattleSprite
+            :id="option.target.id"
+            :name="name(option.target)"
+            :src="option.target.image_url"
+            aria-hidden="true"
+          />
+          {{ name(option.target) }}
           <small>{{
             game.trainer?.collection.some((p) => p.id === option.id)
               ? t('adventure.owned')
@@ -117,6 +159,39 @@ async function confirm() {
 </template>
 
 <style scoped>
+.evolution-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-block: 14px;
+  padding: 12px 0 20px;
+  background: var(--feature);
+  border-radius: 10px;
+}
+.evolution-preview .fighter-figure {
+  width: min(30vw, 118px);
+  aspect-ratio: 1;
+}
+.evolution-pokemon .fighter-figure {
+  display: block;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 6px;
+}
+.evolution-row:disabled {
+  opacity: 0.78;
+}
+@media (max-width: 480px) {
+  .history-dialog {
+    padding: 16px;
+  }
+  .history-dialog .button {
+    width: 100%;
+    margin: 4px 0;
+  }
+}
+
 .evolution-row {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

@@ -4,6 +4,12 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import {
   Award,
+  Crown,
+  Monitor,
+  ChevronsUp,
+  Undo2,
+  Check,
+  UserRound,
   LockKeyhole,
   Plus,
   X,
@@ -136,7 +142,7 @@ watch(
   { immediate: true },
 )
 const pcDialog = ref<HTMLDialogElement>()
-const reception = ref<InstanceType<typeof CenterReception>>()
+const evolutions = ref<InstanceType<typeof EvolutionDesk>>()
 const box = ref(0)
 const boxCount = computed(() => Math.max(2, Math.ceil((game.trainer?.collection.length ?? 0) / 30)))
 const boxSlots = computed(() =>
@@ -364,6 +370,11 @@ function endDrag() {
 function dropSlot(index: number) {
   if (draggedSlot.value !== null) void moveSlot(draggedSlot.value, index)
   endDrag()
+}
+
+function discardOrder() {
+  draft.value = [...(game.trainer?.team ?? [])]
+  saved.value = false
 }
 
 async function saveTeam() {
@@ -637,15 +648,6 @@ function health(pokemon: Fighter) {
     </div>
 
     <template v-else>
-      <div v-if="!arenaOpen || !displayed" class="trainer-strip">
-        <strong>{{ game.trainer.username }}</strong>
-        <span
-          ><Award :size="18" />{{
-            t('adventure.medals', { count: game.trainer.medals.length })
-          }}</span
-        >
-      </div>
-
       <template v-if="arenaOpen && displayed && player && opponent">
         <div
           ref="arenaHeading"
@@ -872,33 +874,57 @@ function health(pokemon: Fighter) {
         <button v-if="game.active" class="button primary resume-battle" @click="arenaOpen = true">
           {{ t('adventure.resume') }}
         </button>
-        <nav class="adventure-tabs" :aria-label="t('adventure.nav')">
-          <button
-            v-for="item in ['team', 'gyms'] as const"
-            :key="item"
-            :aria-pressed="tab === item"
-            @click="tab = item"
-          >
-            {{ t(`adventure.${item}Tab`) }}
-          </button>
-          <RouterLink to="/catalogo">{{ t('catalog') }}</RouterLink>
-        </nav>
+        <div class="trainer-navigation">
+          <nav class="adventure-tabs" :aria-label="t('adventure.nav')">
+            <button
+              v-for="item in ['team', 'gyms'] as const"
+              :key="item"
+              :aria-pressed="tab === item"
+              @click="tab = item"
+            >
+              {{ t(`adventure.${item}Tab`) }}
+            </button>
+            <RouterLink to="/catalogo">{{ t('catalog') }}</RouterLink>
+          </nav>
+          <div class="trainer-strip">
+            <UserRound :size="16" aria-hidden="true" />
+            <strong>{{ game.trainer.username }}</strong>
+            <span
+              ><Award :size="17" aria-hidden="true" />{{
+                t('adventure.medals', { count: game.trainer.medals.length })
+              }}</span
+            >
+          </div>
+        </div>
 
-        <section v-if="tab === 'team'" class="adventure-panel pokemon-center">
+        <section v-if="tab === 'team'" class="pokemon-center">
+          <header class="team-heading">
+            <h1 ref="teamHeading" tabindex="-1">
+              {{ t('adventure.title') }} <small>{{ draft.length }} / 6</small>
+            </h1>
+            <div class="team-toolbar">
+              <EvolutionDesk
+                ref="evolutions"
+                :disabled="dirty || game.active || blocked"
+                :error-text="errorText"
+                @evolved="saved = false"
+              />
+              <button
+                class="button primary"
+                :disabled="blocked || game.active"
+                aria-haspopup="dialog"
+                @click="pcDialog?.showModal()"
+              >
+                <Monitor :size="18" />{{ t('adventure.collectionLink') }}
+              </button>
+            </div>
+          </header>
+          <p v-if="!game.trainer.collection.length" class="team-start">
+            {{ t('adventure.emptyCollection') }}
+            <RouterLink to="/catalogo">{{ t('catalog') }} <ArrowRight :size="16" /></RouterLink>
+          </p>
           <div class="center-station">
-            <CenterReception
-              ref="reception"
-              :arriving="justEntered"
-              @arrived="justEntered = false"
-              @open-pc="pcDialog?.showModal()"
-            />
             <div class="center-body">
-              <h1 ref="teamHeading" tabindex="-1">{{ t('adventure.title') }}</h1>
-              <p>{{ t('adventure.teamHelp') }}</p>
-              <details v-if="draft.length > 1" class="team-order-help">
-                <summary>{{ t('adventure.orderHelpTitle') }}</summary>
-                {{ t('adventure.reorderHelp') }}
-              </details>
               <div
                 ref="teamSlots"
                 class="team-slots"
@@ -909,17 +935,19 @@ function health(pokemon: Fighter) {
                 <div
                   v-for="(member, i) in slots"
                   :key="i"
-                  class="team-slot"
+                  class="team-slot pokemon-palette"
+                  :data-type="member?.types[0]"
                   :class="{
                     occupied: member,
                     dragging: draggedSlot === i,
                     'drop-target': draggedSlot !== null && dropTarget === i && draggedSlot !== i,
                   }"
+                  role="group"
                   :draggable="Boolean(member) && !game.active && !blocked"
                   :tabindex="member ? 0 : undefined"
                   :aria-label="
                     member
-                      ? `${name(member)} · ${t('adventure.slot', { number: i + 1 })}`
+                      ? name(member) + ' · ' + t('adventure.slot', { number: i + 1 })
                       : undefined
                   "
                   @dragstart="startDrag($event, i)"
@@ -929,84 +957,156 @@ function health(pokemon: Fighter) {
                   @keydown.alt.left.prevent="moveSlot(i, i - 1, true)"
                   @keydown.alt.right.prevent="moveSlot(i, i + 1, true)"
                 >
-                  <div class="slot-header">
-                    <small>{{ t('adventure.slot', { number: i + 1 }) }}</small>
+                  <template v-if="member">
+                    <div class="slot-artwork" aria-hidden="true">
+                      <BattleSprite :id="member.id" :name="name(member)" :src="member.image_url" />
+                    </div>
+                    <span v-if="i === 0" class="slot-captain"
+                      ><Crown :size="15" />{{ t('adventure.lead') }}</span
+                    >
                     <button
-                      v-if="member"
+                      v-else
+                      class="slot-promote"
+                      :aria-label="t('adventure.makeLead', { name: name(member) })"
+                      :title="t('adventure.makeLead', { name: name(member) })"
+                      :disabled="game.active || blocked"
+                      @click="moveSlot(i, 0, true)"
+                    >
+                      <span
+                        ><Crown :size="15" aria-hidden="true" />{{
+                          String(i + 1).padStart(2, '0')
+                        }}</span
+                      >
+                    </button>
+                    <button
                       class="slot-remove"
                       :disabled="game.active || blocked"
+                      :title="t('adventure.removeFromTeam', { name: name(member) })"
                       :aria-label="t('adventure.removeFromTeam', { name: name(member) })"
                       @click="toggle(member.id)"
                     >
-                      <X :size="16" />
+                      <X :size="17" />
                     </button>
-                  </div>
-                  <div class="slot-artwork">
-                    <span class="slot-pokeball" aria-hidden="true"></span>
-                    <img
-                      v-if="member"
-                      draggable="false"
-                      :src="
-                        [1, 4, 7].includes(member.id)
-                          ? `/studio/starter-${member.id}.png`
-                          : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${member.id}.png`
-                      "
-                      :alt="name(member)"
-                    />
-                    <Plus v-else :size="26" aria-hidden="true" />
-                  </div>
-                  <template v-if="member">
                     <strong>{{ name(member) }}</strong>
-                    <span class="slot-lead"
-                      >{{ i === 0 ? t('adventure.lead') + ' · ' : ''
-                      }}{{ t('adventure.level', { level: member.level }) }}</span
-                    >
+                    <span class="slot-level">
+                      <span aria-hidden="true">{{
+                        t('adventure.levelShort', { level: member.level })
+                      }}</span>
+                      <span class="sr-only">{{
+                        t('adventure.level', { level: member.level })
+                      }}</span>
+                    </span>
+                    <span class="slot-types">
+                      <span
+                        v-for="type in member.types"
+                        :key="type"
+                        class="pokemon-palette"
+                        :data-type="type"
+                        >{{ t('types.' + type) }}</span
+                      >
+                    </span>
                     <div class="slot-order-controls">
                       <button
                         :disabled="i === 0 || game.active || blocked"
                         :aria-label="t('adventure.moveEarlier', { name: name(member) })"
                         @click="moveSlot(i, i - 1, $event.detail === 0)"
                       >
-                        <ChevronLeft :size="18" />
+                        <ChevronLeft :size="19" />
                       </button>
+                      <button
+                        v-if="member.evolutions.some((e) => e.ready)"
+                        class="slot-evolve"
+                        :disabled="dirty || blocked || game.active"
+                        aria-haspopup="dialog"
+                        :aria-label="t('adventure.viewOptions', { name: name(member) })"
+                        @click="evolutions?.openDesk(member.id)"
+                      >
+                        <ChevronsUp :size="17" /><span>{{ t('adventure.evolveNow') }}</span
+                        ><abbr :title="t('adventure.evolveNow')">{{
+                          t('adventure.evolveShort')
+                        }}</abbr>
+                      </button>
+                      <span v-else>{{ t('adventure.slot', { number: i + 1 }) }}</span>
                       <button
                         :disabled="i === draft.length - 1 || game.active || blocked"
                         :aria-label="t('adventure.moveLater', { name: name(member) })"
                         @click="moveSlot(i, i + 1, $event.detail === 0)"
                       >
-                        <ChevronRight :size="18" />
+                        <ChevronRight :size="19" />
                       </button>
                     </div>
                   </template>
                   <button
                     v-else
-                    class="slot-empty-label empty-slot-access"
+                    class="empty-slot-access"
                     :aria-label="
                       t('adventure.slot', { number: i + 1 }) + ' · ' + t('adventure.openPc')
                     "
+                    :disabled="game.active || blocked"
                     aria-haspopup="dialog"
-                    @click="reception?.openPc()"
+                    @click="pcDialog?.showModal()"
                   >
-                    {{ t('adventure.emptySlot') }}
+                    <small>{{ String(i + 1).padStart(2, '0') }}</small>
+                    <Plus :size="30" aria-hidden="true" />
+                    {{ t('adventure.addSlot') }}
                   </button>
                 </div>
               </div>
-              <div class="team-save">
-                <button
-                  class="button primary"
-                  :disabled="!dirty || game.active || blocked"
-                  @click="saveTeam"
+              <div class="team-save" :class="{ dirty }">
+                <span v-if="saved" role="status"
+                  ><Check :size="16" />{{ t('adventure.teamSaved') }}</span
                 >
-                  {{ t('adventure.saveTeam') }}
-                </button>
-                <EvolutionDesk
-                  :disabled="dirty || game.active || blocked"
-                  :error-text="errorText"
-                  @evolved="saved = false"
-                />
-                <span v-if="saved" role="status">{{ t('adventure.teamSaved') }}</span>
+                <template v-if="dirty">
+                  <button
+                    class="button secondary"
+                    :disabled="game.active || blocked"
+                    @click="discardOrder"
+                  >
+                    <Undo2 :size="17" />{{ t('adventure.discard') }}
+                  </button>
+                  <button
+                    class="button primary"
+                    :disabled="game.active || blocked"
+                    @click="saveTeam"
+                  >
+                    <Check :size="17" />{{ t('adventure.saveTeam') }}
+                  </button>
+                </template>
               </div>
             </div>
+            <aside class="team-side">
+              <CenterReception
+                :arriving="justEntered"
+                @arrived="justEntered = false"
+                @open-pc="pcDialog?.showModal()"
+              />
+              <div class="badge-case">
+                <h2>{{ t('adventure.badges') }}</h2>
+                <ol>
+                  <li
+                    v-for="g in game.gyms"
+                    :key="g.id"
+                    :class="{ earned: game.trainer.medals.includes(g.id) }"
+                  >
+                    <img
+                      :src="`/studio/badges/${g.id}.png`"
+                      :alt="g.leader"
+                      :title="g.leader"
+                      width="38"
+                      height="38"
+                    />
+                  </li>
+                </ol>
+                <button @click="tab = 'gyms'">
+                  {{ t('adventure.goGyms') }} <ArrowRight :size="17" />
+                </button>
+              </div>
+              <details class="team-order-help">
+                <summary>{{ t('adventure.orderHelpTitle') }}</summary>
+                <p>{{ t('adventure.leadHelp') }} {{ t('adventure.reorderHelp') }}</p>
+                <p>{{ t('adventure.teamHelp') }}</p>
+              </details>
+            </aside>
           </div>
         </section>
 
@@ -1295,3 +1395,4 @@ function health(pokemon: Fighter) {
 </template>
 
 <style src="./adventure.css"></style>
+<style src="./team.css"></style>

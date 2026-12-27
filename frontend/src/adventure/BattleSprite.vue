@@ -45,6 +45,7 @@ const frames: Record<number, [number, number, number]> = {
   149: [31, 64, 52],
 }
 const frame = computed(() => frames[props.id])
+const spriteScale = computed(() => (frame.value ? frame.value[props.back ? 2 : 1] / 64 : 0.7))
 const { t } = useI18n()
 const useFallback = ref(false)
 const failed = ref(false)
@@ -64,7 +65,8 @@ function recover() {
 <template>
   <span
     class="fighter-figure"
-    :data-height="frame ? frame[back ? 2 : 1] / 64 : 0.7"
+    :data-height="spriteScale"
+    :style="{ '--sprite-scale': spriteScale }"
     :data-view="back ? 'back' : 'front'"
   >
     <span

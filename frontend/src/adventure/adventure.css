@@ -330,28 +330,6 @@
   border-color: var(--purple);
   color: var(--on-accent);
 }
-.trainer-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 24px;
-  padding: 18px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
-}
-.trainer-strip > strong {
-  margin-right: auto;
-  font-size: 18px;
-}
-.trainer-strip > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--purple);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
 .adventure-panel {
   padding-top: 30px;
 }
@@ -362,138 +340,6 @@
 }
 .adventure-panel h3 {
   margin-bottom: 12px;
-}
-.pokemon-center {
-  --center-red: #d56c7d;
-  --center-mint: #72b8b2;
-}
-.center-station {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(16px, 2.4vw, 32px);
-}
-.center-body {
-  min-width: 0;
-  background: var(--surface);
-  border-top: 4px solid #cc8068;
-  padding: clamp(14px, 2vw, 24px);
-}
-.center-body h1 {
-  margin: 0 0 8px;
-  font: 750 clamp(1.6rem, 3vw, 2.7rem) / 1.05 var(--font-mono);
-}
-.center-body .team-slots {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-@media (max-width: 850px) {
-  .center-station {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lobby {
-    width: min(100%, 650px);
-    justify-self: center;
-  }
-}
-.center-body > p {
-  max-width: 720px;
-  color: var(--muted-strong);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.center-body .team-slots {
-  padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--center-mint) 45%, var(--line));
-  border-bottom-width: 8px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--center-mint) 20%, var(--surface));
-}
-.center-body .team-slot {
-  border-color: color-mix(in srgb, var(--center-mint) 45%, var(--line));
-  border-radius: 12px;
-}
-.center-body .team-slot.occupied {
-  border-top: 4px solid var(--center-red);
-}
-.center-body .team-slot:not(.occupied) {
-  min-height: 112px;
-  padding-bottom: 8px;
-  gap: 2px;
-  border-top: 2px solid var(--line);
-}
-.center-body .team-slot:not(.occupied) .slot-header {
-  height: 28px;
-}
-.center-body .team-slot:not(.occupied) .slot-artwork {
-  height: 44px;
-}
-.center-body .team-slot:not(.occupied) .slot-pokeball {
-  width: 42px;
-  height: 42px;
-}
-.empty-slot-access {
-  color: inherit;
-  font: inherit;
-  background: transparent;
-  border: 0;
-}
-.empty-slot-access::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-.team-slot:has(.empty-slot-access:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.center-body .team-slot:has(.empty-slot-access:hover) {
-  background: var(--surface);
-}
-.center-body .slot-pokeball {
-  color: var(--center-red);
-  opacity: 0.28;
-}
-.center-body .slot-artwork img {
-  max-width: 100%;
-  object-fit: contain;
-}
-.center-body .team-save {
-  margin: 0;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-@media (max-width: 700px) {
-  .center-body {
-    padding: 14px 8px;
-  }
-  .center-body .team-slots {
-    padding: 8px;
-    gap: 6px;
-  }
-}
-@media (max-width: 540px) {
-  .center-body .team-slots {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.center-body .team-slots {
-  box-shadow:
-    inset 0 3px 0 var(--surface),
-    0 5px 0 color-mix(in srgb, var(--center-mint) 35%, var(--surface));
-}
-.center-body .slot-artwork::after {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  width: 32px;
-  height: 4px;
-  border-radius: 4px;
-  background: var(--line);
-}
-.center-body .occupied .slot-artwork::after {
-  background: var(--center-mint);
-  box-shadow: 0 0 8px #72b8b260;
 }
 .pc-screen {
   padding: 22px;
@@ -556,12 +402,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-}
-.team-slots {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-  margin: 26px 0 18px;
 }
 .pc-access {
   position: absolute;
@@ -716,116 +556,6 @@
   .pc-empty-slot {
     min-height: 64px;
   }
-}
-.team-slot {
-  position: relative;
-  border: 1px dashed var(--border-strong);
-  border-radius: 16px;
-  background: var(--control-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 232px;
-  gap: 4px;
-  padding: 0 8px 12px;
-  color: var(--muted-strong);
-}
-.team-slot.occupied {
-  background: var(--surface);
-  border-style: solid;
-  color: var(--ink);
-}
-.slot-header {
-  width: 100%;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-.slot-header small {
-  font-size: 11px;
-}
-.slot-artwork {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 112px;
-  flex-shrink: 0;
-}
-.slot-pokeball {
-  position: absolute;
-  width: 88px;
-  height: 88px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  color: var(--purple);
-  opacity: 0.16;
-  background: linear-gradient(to bottom, currentColor 0 48%, transparent 48%);
-}
-.slot-pokeball::before {
-  content: '';
-  position: absolute;
-  top: calc(50% - 1px);
-  left: 0;
-  right: 0;
-  border-top: 2px solid currentColor;
-}
-.slot-pokeball::after {
-  content: '';
-  position: absolute;
-  inset: 32%;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  background: var(--surface);
-}
-.slot-artwork img {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  image-rendering: pixelated;
-}
-.slot-artwork > svg {
-  position: relative;
-  padding: 3px;
-  border-radius: 50%;
-  background: var(--control-surface);
-}
-.team-slot > strong {
-  font-size: 13px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.slot-lead {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  font-size: 11px;
-  color: var(--purple);
-  font-weight: 600;
-}
-.slot-empty-label {
-  font-size: 12px;
-}
-.slot-remove {
-  margin-right: -8px;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  color: var(--purple);
-}
-
-.team-save {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 30px;
-  font-size: 12px;
-  color: var(--purple);
 }
 .collection-picker {
   display: grid;
@@ -1435,9 +1165,6 @@
   }
 }
 @media (max-width: 900px) {
-  .team-slots {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .trainer-access {
     grid-template-columns: 1fr 1fr;
   }
@@ -1504,18 +1231,6 @@
   .trainer-form {
     padding: 18px;
   }
-  .trainer-strip {
-    gap: 12px;
-  }
-  .trainer-strip > strong {
-    width: 100%;
-  }
-  .trainer-strip > span {
-    font-size: 12px;
-  }
-  .trainer-strip .text-button {
-    min-height: 44px;
-  }
   .adventure-tabs {
     gap: 6px;
   }
@@ -1523,33 +1238,6 @@
   .adventure-tabs a {
     padding: 10px;
     font-size: 12px;
-  }
-  .team-slots {
-    gap: 8px;
-  }
-  .team-slot {
-    min-height: 210px;
-    padding: 0 6px 10px;
-  }
-  .slot-artwork,
-  .slot-artwork img {
-    height: 88px;
-  }
-  .slot-artwork img {
-    width: 88px;
-  }
-  .slot-pokeball {
-    width: 72px;
-    height: 72px;
-  }
-  .team-slot > strong {
-    font-size: 11px;
-  }
-  .slot-header small {
-    font-size: 10px;
-  }
-  .slot-empty-label {
-    font-size: 11px;
   }
   .battle-arena {
     height: 330px;
@@ -1795,42 +1483,6 @@
   .battle-focused .battle-arena {
     height: clamp(260px, 40dvh, 390px);
   }
-}
-
-.team-order-help {
-  font-size: 12px;
-  color: var(--muted-strong);
-  margin-top: 8px;
-}
-.team-slot[draggable='true'] {
-  cursor: grab;
-}
-.team-slot.dragging {
-  opacity: 0.5;
-  cursor: grabbing;
-}
-.slot-order-controls {
-  display: flex;
-  gap: 4px;
-  margin-top: auto;
-  justify-content: center;
-}
-.slot-order-controls button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--purple);
-}
-.slot-order-controls button:hover:not(:disabled) {
-  background: #284751;
-  color: #fff;
-}
-.center-body .team-slot.drop-target {
-  box-shadow: inset 0 0 0 3px #25756c;
 }
 
 /* Storage uses the six-column, five-row layout of the Kanto PC. */
@@ -2175,122 +1827,6 @@
   margin-top: 14px;
   width: 100%;
 }
-.team-order-help {
-  font-size: 0.8rem;
-  color: var(--muted-strong);
-}
-.team-order-help summary {
-  width: fit-content;
-  cursor: pointer;
-  padding: 8px 0;
-}
-.center-body .team-slots {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-  background: #304b59;
-  border: 3px solid #334351;
-  border-radius: 6px;
-  box-shadow: none;
-  padding: 5px;
-  margin: 12px 0;
-}
-.center-body .team-slot {
-  display: grid;
-  grid-template-columns: 44px 50px minmax(0, 1fr) auto 44px;
-  align-items: center;
-  gap: 5px;
-  min-height: 58px;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 3px;
-}
-.center-body .team-slot.occupied {
-  border: 0;
-  background: #e8eee0;
-  color: #223c43;
-}
-.center-body .team-slot.occupied:first-child {
-  background: #f9ebc5;
-}
-.center-body .team-slot .slot-header {
-  display: contents;
-}
-.center-body .slot-header small {
-  grid-column: 1;
-  grid-row: 1;
-  text-align: center;
-  font: 700 0.65rem/1.2 var(--font-mono);
-}
-.center-body .slot-remove {
-  grid-column: 5;
-  grid-row: 1;
-  margin: 0;
-  color: #70464b;
-}
-.center-body .team-slot .slot-artwork {
-  grid-column: 2;
-  grid-row: 1;
-  height: 48px;
-}
-.center-body .slot-artwork img {
-  width: 50px;
-  height: 50px;
-}
-.center-body .slot-artwork::after,
-.center-body .slot-pokeball {
-  display: none;
-}
-.center-body .team-slot > strong {
-  grid-column: 3;
-  grid-row: 1;
-  text-align: left;
-  align-self: center;
-}
-.center-body .team-slot:has(.slot-lead) > strong {
-  padding-bottom: 14px;
-}
-.center-body .slot-lead {
-  grid-column: 3;
-  grid-row: 1;
-  display: block;
-  min-height: 0;
-  align-self: center;
-  padding-top: 21px;
-  color: #705821;
-  font-size: 0.62rem;
-  pointer-events: none;
-}
-.center-body .slot-order-controls {
-  grid-column: 4;
-  grid-row: 1;
-  display: flex;
-  gap: 0;
-  margin: 0;
-}
-.center-body .slot-order-controls button {
-  border: 0;
-  background: transparent;
-  color: #284751;
-  width: 44px;
-  min-height: 44px;
-}
-.center-body .team-slot:not(.occupied) {
-  min-height: 44px;
-  padding: 0 6px;
-  border: 0;
-  background: #3a5562;
-  color: #dce7de;
-}
-.center-body .team-slot:not(.occupied) .slot-artwork svg {
-  color: #dce7de;
-  background: none;
-}
-.center-body .empty-slot-access {
-  grid-column: 3/-1;
-  grid-row: 1;
-  text-align: left;
-}
 @media (max-width: 640px) {
   .kanto-guide {
     grid-template-columns: minmax(0, 1fr);
@@ -2309,22 +1845,6 @@
   }
   .gym-dossier .button {
     clear: both;
-  }
-  .center-body .team-slot {
-    grid-template-columns: 28px 44px minmax(0, 1fr) auto 44px;
-    gap: 1px;
-    padding-inline: 2px;
-  }
-  .center-body .slot-artwork img {
-    width: 44px;
-    height: 44px;
-  }
-  .center-body .slot-order-controls {
-    flex-direction: column;
-  }
-  .center-body .slot-order-controls button {
-    min-height: 44px;
-    height: 44px;
   }
 }
 
