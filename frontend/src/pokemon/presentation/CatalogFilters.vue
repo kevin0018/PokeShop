@@ -59,6 +59,14 @@ const fields = computed(() => [
     ],
   },
   {
+    key: 'habitat',
+    label: t('guide.habitat'),
+    options: [
+      { value: '', label: t('guide.anyHabitat') },
+      ...['forest', 'sea', 'cave'].map((value) => ({ value, label: t('guide.' + value) })),
+    ],
+  },
+  {
     key: 'forms',
     label: t('forms'),
     options: [

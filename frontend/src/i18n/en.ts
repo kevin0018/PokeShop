@@ -1,7 +1,14 @@
 export default {
   guide: {
-    title: 'Field guide',
-    explore: 'Where would you like to explore?',
+    demo: 'Demo · Fictional prices',
+    affordable: 'Within budget',
+    preview: 'Show {name} on screen',
+    habitat: 'Habitat',
+    anyHabitat: 'All habitats',
+    priceOrder: 'Sort by price',
+    priceReset: 'Restore number order',
+    playable: 'Battles only',
+    types: 'Featured types',
     forest: 'Forest',
     sea: 'Coast',
     cave: 'Cave',
@@ -47,7 +54,7 @@ export default {
   kantoIntro: 'Choose your first partner or browse species and forms from every region.',
   kantoStarters: 'Kanto starters',
   filterDescription:
-    'Narrow your search by type, region, generation or form and pick a sort order.',
+    'Narrow your search by type, region, generation, habitat or form and pick a sort order.',
   starterHeadline: 'Your story starts here.',
   adventure: 'Your next adventure starts with a companion',
   heroCopy:

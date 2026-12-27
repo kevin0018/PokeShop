@@ -7,7 +7,7 @@ import { pokemonName } from '@/shared/presentation/format'
 import { useAdventureStore } from './store'
 import { useCartStore } from '@/cart/application/cartStore'
 
-const props = defineProps<{ pokemon: Pokemon; compact?: boolean }>()
+const props = defineProps<{ pokemon: Pokemon; compact?: boolean; featured?: boolean }>()
 const { t, n } = useI18n()
 const game = useAdventureStore()
 const cart = useCartStore()
@@ -18,6 +18,7 @@ const label = computed(() => {
   if (!offer.value) return t('adventure.notPlayable')
   if (owned.value) return t('adventure.owned')
   if (inCart.value) return t('adventure.inCart')
+  if (props.featured) return t('addCart')
   return t('addPokemon', { name: pokemonName(props.pokemon) })
 })
 </script>

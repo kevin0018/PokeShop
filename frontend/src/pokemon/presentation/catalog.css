@@ -1,0 +1,670 @@
+.main-content:has(.shop-scene) {
+  width: min(1290px, 92%);
+  padding-top: clamp(14px, 2vw, 30px);
+}
+.catalog-section.shop-scene {
+  --studio-ink: #17131d;
+  --studio-sheet: #fff6e8;
+  --studio-signal: #c51933;
+  padding-top: 0;
+}
+.shop-front,
+.catalog-trainer,
+.shop-links,
+.shop-links a,
+.channel-types,
+.channel-types button,
+.shop-playable,
+.shop-playable label,
+.shop-scene .price-order,
+.stage-live,
+.stage-facts,
+.stage-buy,
+.stage-buy a,
+.channel-buy,
+.channel-row .type-list span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.shop-front {
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 18px;
+}
+.shop-front h1 {
+  font: 900 clamp(2.4rem, 4vw, 3.75rem) / 0.98 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  transform: skewX(-7deg);
+}
+.catalog-demo,
+.shop-links,
+.shop-playable,
+.catalog-trainer {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.catalog-demo {
+  color: var(--muted-strong);
+}
+.catalog-trainer {
+  color: var(--purple);
+}
+.shop-links {
+  margin-left: auto;
+  gap: 20px;
+}
+.shop-links a,
+.shop-playable label,
+.shop-scene .price-order,
+.shop-scene .text-button {
+  min-height: 44px;
+}
+.shop-links a:hover,
+.stage-buy a:hover,
+.channel-row .card-art:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shop-scene .catalog-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+}
+.shop-scene .search-field {
+  grid-column: 1;
+  padding-inline: 14px;
+}
+.shop-scene .search-field input {
+  text-overflow: ellipsis;
+  font-size: 1rem;
+}
+.shop-scene .filter-control > button {
+  color: var(--ink);
+  padding-inline: 16px;
+  gap: 7px;
+}
+.channel-types {
+  grid-column: 3;
+  grid-row: 1;
+  justify-content: space-between;
+  margin-left: 12px;
+}
+.channel-types button {
+  min-height: 44px;
+  padding-inline: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border-radius: 6px;
+  color: var(--ink);
+}
+.channel-types svg {
+  color: color-mix(in srgb, var(--pokemon-tint) 62%, var(--ink));
+  stroke-width: 2.7;
+}
+.channel-types button:is(:hover, [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--pokemon-tint) 24%, var(--surface));
+}
+.channel-types button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--pokemon-tint);
+}
+.shop-playable {
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 5px;
+}
+.shop-playable label {
+  cursor: pointer;
+}
+.shop-playable input {
+  accent-color: var(--purple);
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.shop-scene .results-bar {
+  flex-wrap: wrap;
+  gap: 0 14px;
+  min-height: 50px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.shop-scene .price-order {
+  margin-left: auto;
+  color: var(--ink);
+}
+.shop-scene .price-order:hover {
+  color: var(--purple);
+}
+
+.catalog-broadcast {
+  display: grid;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  gap: clamp(18px, 2.5vw, 40px);
+}
+.catalog-stage {
+  position: sticky;
+  top: 14px;
+  align-self: start;
+  display: grid;
+  color: var(--studio-sheet);
+  background: var(--studio-ink);
+  border-radius: 10px;
+  overflow: clip;
+}
+.stage-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: clamp(210px, min(30vw, 42vh), 420px);
+  background:
+    radial-gradient(#18131d40 1px, transparent 1.3px) 0 0/ 6px 6px,
+    var(--pokemon-tint);
+  overflow: clip;
+}
+.stage-art::before,
+.stage-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--studio-ink);
+  z-index: -1;
+}
+.stage-art::before {
+  clip-path: polygon(0 0, 38% 0, 15% 23%, 23% 19%, 0 48%);
+}
+.stage-art::after {
+  clip-path: polygon(0 98%, 28% 87%, 23% 93%, 70% 81%, 66% 87%, 100% 71%, 100% 100%, 0 100%);
+}
+.stage-number {
+  position: absolute;
+  top: 41%;
+  left: 50%;
+  z-index: -1;
+  transform: translate(-50%, -50%) skewX(-10deg) rotate(-6deg);
+  font: 900 min(22vw, 34vh) / 0.8 var(--font-display);
+  color: transparent;
+  -webkit-text-stroke: 2px var(--studio-sheet);
+  letter-spacing: -0.035em;
+}
+.stage-live {
+  z-index: 1;
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 11px 22px 10px 15px;
+  background: var(--studio-ink);
+  font: 700 0.72rem/1.3 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%);
+}
+.stage-live svg,
+.stage-caption p {
+  color: var(--studio-yellow);
+}
+.stage-art img {
+  position: absolute;
+  width: 84%;
+  height: 92%;
+  bottom: 1%;
+  object-fit: contain;
+  filter: drop-shadow(2px 0 var(--studio-sheet)) drop-shadow(-2px -1px var(--studio-sheet))
+    drop-shadow(4px 6px var(--studio-ink));
+}
+.catalog-broadcast .fighter-figure {
+  position: absolute;
+  height: 94%;
+  aspect-ratio: 1;
+  max-width: 100%;
+}
+.stage-art .fighter-figure {
+  filter: drop-shadow(4px 5px var(--studio-ink));
+}
+.catalog-broadcast .type-symbol,
+.shop-playable label span + span {
+  display: none;
+}
+.catalog-broadcast
+  :is(.image-fallback, .fighter-figure:has(.battle-image-fallback))
+  + .type-symbol {
+  display: block;
+  width: 58%;
+  height: 58%;
+  color: var(--studio-ink);
+  fill: var(--studio-sheet);
+  stroke-width: 1.5;
+}
+.catalog-broadcast .image-fallback,
+.catalog-broadcast .fighter-figure:has(.battle-image-fallback) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  clip-path: inset(50%);
+}
+.channel-thumb :is(.image-fallback, .fighter-figure:has(.battle-image-fallback)) + .type-symbol {
+  color: color-mix(in srgb, var(--pokemon-tint) 48%, var(--ink));
+  fill: color-mix(in srgb, var(--pokemon-tint) 40%, var(--surface));
+}
+.stage-caption {
+  padding: 0 clamp(16px, 2vw, 30px) 20px;
+}
+.stage-caption p,
+.stage-facts {
+  font: 700 0.76rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+.stage-caption p span::before,
+.stage-facts span + span::before {
+  content: ' · ';
+}
+.stage-caption h2 {
+  margin: 4px 2px 12px;
+  font: 900 clamp(2.5rem, 5vw, 5rem) / 0.98 var(--font-display);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  transform: skewX(-7deg);
+  overflow-wrap: anywhere;
+}
+.stage-buy {
+  padding: 12px clamp(16px, 2vw, 30px);
+  gap: 9px;
+  flex-wrap: wrap;
+  background: var(--studio-sheet);
+  color: var(--studio-ink);
+}
+.stage-buy .catalog-purchase,
+.channel-buy .catalog-purchase {
+  display: contents;
+}
+.stage-buy strong {
+  margin-right: auto;
+  font: 900 clamp(1.55rem, 2.4vw, 2.15rem) / 1 var(--font-display);
+}
+.stage-buy a {
+  font-size: 0.85rem;
+  font-weight: 700;
+  min-height: 44px;
+  color: inherit;
+  gap: 4px;
+}
+.stage-buy .purchase-unavailable {
+  color: inherit;
+  margin-right: auto;
+}
+.catalog-broadcast .add-button {
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+.stage-buy .add-button {
+  background: var(--studio-signal);
+  color: white;
+  border-color: transparent;
+}
+.stage-buy .add-button:hover:not(:disabled) {
+  background: var(--studio-ink);
+}
+.stage-buy :focus-visible {
+  outline-color: var(--studio-signal);
+}
+.catalog-broadcast .add-button:disabled {
+  opacity: 1;
+  background: var(--panel);
+  border-color: transparent;
+  color: var(--muted-strong);
+}
+.catalog-grid {
+  min-width: 0;
+}
+.channel-row.pokemon-card {
+  display: grid;
+  grid-template-columns: clamp(86px, 8vw, 114px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(10px, 1.3vw, 20px);
+  padding: 9px 14px 9px 10px;
+  overflow: visible;
+  background: var(--surface);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (min-width: 1151px) {
+  .channel-buy:has(.catalog-purchase) .add-button {
+    width: 138px;
+  }
+}
+.channel-row:first-child {
+  border-radius: 9px 9px 0 0;
+}
+.channel-row:last-child {
+  border-radius: 0 0 9px 9px;
+}
+.channel-row[data-selected='true'] {
+  background: color-mix(in srgb, var(--pokemon-tint) 19%, var(--surface));
+  box-shadow: inset 5px 0 var(--pokemon-tint);
+}
+.channel-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 82px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pokemon-tint) 24%, var(--surface));
+  cursor: pointer;
+}
+.channel-thumb img {
+  width: 100%;
+  height: 82px;
+  object-fit: contain;
+  transition: transform 0.16s ease-out;
+}
+.channel-thumb input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.channel-thumb .channel-tv {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 23px;
+  height: 23px;
+  padding: 3px;
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.channel-thumb:has(:checked) .channel-tv,
+.channel-thumb:hover .channel-tv {
+  background: var(--studio-ink);
+  color: var(--studio-sheet);
+}
+.channel-thumb:hover img {
+  transform: translateY(-3px);
+}
+.channel-thumb:has(:focus-visible) {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+.channel-row .card-art {
+  display: block;
+  background: none;
+  height: auto;
+  min-height: 44px;
+}
+.channel-row .dex-number {
+  position: static;
+  font-weight: 700;
+}
+.channel-row h3 {
+  font: 900 clamp(1.55rem, 2.2vw, 2.1rem) / 1 var(--font-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  margin-block: 0 5px;
+}
+.channel-row .type-list {
+  color: var(--muted-strong);
+  font-size: 0.76rem;
+  font-weight: 600;
+  gap: 2px 10px;
+}
+.channel-row .type-list span {
+  gap: 5px;
+}
+.channel-row .type-list span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pokemon-tint);
+}
+.channel-buy {
+  justify-content: flex-end;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.channel-buy .purchase-unavailable {
+  max-width: 18ch;
+  text-align: right;
+}
+.channel-buy .add-button {
+  color: var(--ink);
+  border-color: var(--line);
+  background: transparent;
+}
+.channel-buy .add-button:hover:not(:disabled) {
+  background: var(--purple);
+  color: var(--on-accent);
+}
+@media (max-width: 1150px) {
+  .channel-buy {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 850px) {
+  .shop-scene .catalog-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .channel-types {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .catalog-broadcast {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .catalog-stage {
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+    top: 0;
+    z-index: 3;
+  }
+  .stage-art {
+    height: auto;
+    min-height: 120px;
+  }
+  .stage-art::before {
+    display: none;
+  }
+  .stage-art::after {
+    clip-path: polygon(98% 0, 100% 0, 100% 100%, 69% 100%, 87% 68%, 80% 73%);
+  }
+  .stage-number {
+    font-size: 19vw;
+    -webkit-text-stroke-width: 1px;
+  }
+  .stage-live {
+    display: none;
+  }
+  .stage-caption {
+    align-self: center;
+    padding: 10px 12px 10px 2px;
+  }
+  .stage-caption h2 {
+    margin: 3px 1px 6px;
+    font-size: clamp(1.7rem, 7.8vw, 3rem);
+  }
+  .stage-caption p,
+  .stage-facts {
+    font-size: 0.7rem;
+    letter-spacing: 0;
+    flex-wrap: wrap;
+  }
+  .stage-buy {
+    grid-column: 1/-1;
+    padding: 5px 12px;
+    border-bottom: 1px solid #17131d22;
+    gap: 12px;
+  }
+  .channel-buy {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+  .channel-row :is(input, a, button) {
+    scroll-margin-top: 210px;
+  }
+}
+@media (max-width: 600px) {
+  .main-content:has(.shop-scene) {
+    width: calc(100% - 24px);
+  }
+  .shop-front {
+    justify-content: space-between;
+    margin-bottom: 10px;
+    column-gap: 8px;
+  }
+  .catalog-demo,
+  .catalog-trainer {
+    font-size: 0.75rem;
+  }
+  .shop-links {
+    display: none;
+  }
+  .shop-playable label span:first-of-type {
+    display: none;
+  }
+  .shop-playable label span + span {
+    display: inline;
+  }
+  .shop-scene .search-field input::placeholder {
+    font-size: 0.79rem;
+  }
+  .shop-scene .filter-control > button {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .shop-scene .search-field {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .channel-types {
+    justify-content: space-between;
+    gap: 1px;
+  }
+  .channel-types button {
+    padding-inline: 4px;
+    font-size: 0.8rem;
+    gap: 4px;
+  }
+  .shop-playable {
+    font-size: 0.79rem;
+    margin-top: 0;
+  }
+  .shop-scene .results-bar {
+    min-height: 44px;
+    font-size: 0.78rem;
+    gap: 0 8px;
+  }
+  .stage-art {
+    min-height: 104px;
+  }
+  .stage-caption p span:last-child,
+  .stage-facts span + span {
+    display: none;
+  }
+  .stage-buy .add-button,
+  .stage-buy a {
+    font-size: 0.77rem;
+  }
+  .stage-buy strong {
+    font-size: 1.35rem;
+  }
+  .stage-buy .add-button {
+    padding-inline: 8px;
+  }
+  .stage-buy .purchase-unavailable {
+    max-width: 52%;
+  }
+  .channel-row.pokemon-card {
+    grid-template-columns: clamp(62px, 18vw, 82px) minmax(0, 1fr) auto;
+    padding: 8px 7px;
+    gap: 8px;
+  }
+  .channel-thumb,
+  .channel-thumb img {
+    height: clamp(66px, 19vw, 84px);
+  }
+  .channel-row h3 {
+    font-size: 1.4rem;
+  }
+  .channel-row .type-list {
+    font-size: 0.7rem;
+  }
+  .channel-buy {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    font-size: 0.8rem;
+    max-width: 106px;
+  }
+  .channel-buy .add-button {
+    padding-inline: 7px;
+    font-size: 0.75rem;
+  }
+  .catalog-broadcast .add-button:disabled svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .shop-scene .search-field svg {
+    display: none;
+  }
+  .channel-types button {
+    font-size: 0.74rem;
+    padding-inline: 2px;
+  }
+  .channel-types svg {
+    width: 14px;
+  }
+  .stage-buy {
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .stage-buy strong {
+    font-size: 1.18rem;
+  }
+  .stage-buy a svg {
+    display: none;
+  }
+  .stage-buy .add-button {
+    padding-inline: 5px;
+  }
+  .channel-buy {
+    max-width: 88px;
+    font-size: 0.75rem;
+  }
+  .channel-row h3 {
+    font-size: 1.26rem;
+  }
+}
+@media (max-height: 480px) {
+  .catalog-stage {
+    position: relative;
+    top: 0;
+  }
+}
+@media (min-width: 851px) {
+  .shop-scene:has(.catalog-trainer) .stage-art {
+    height: clamp(210px, min(30vw, 100vh - 535px), 420px);
+  }
+}
