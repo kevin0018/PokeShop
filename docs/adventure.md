@@ -44,9 +44,11 @@ Selling from the collection requires confirmation and returns half the original 
 
 Battle entry uses two consecutive black wipes and skips them with reduced motion. During battle the header, footer, cart notices and rules are hidden, leaving the gym, fighters, turn history and battle controls in focus. The arena shows both teams, HP, conditions and move details against the gym scenery. Reloads retain this focused view; returning to the gyms restores navigation.
 
-`/aventura` opens the Pokémon Center, or resumes the active battle. The PC opens storage, and the healing station shows the HP, total PP and conditions for the next battle through authenticated `GET /api/v1/adventure/recovery`. This read-only check uses the same lineup preparation as battle entry. Recovery stays automatic and is unavailable during combat.
+`/aventura` opens the Pokémon Center with **My team** already visible. Links to `/aventura?tab=team` open the same Center. If a battle is in progress, it resumes on entry.
 
-Open **My team** (`/aventura?tab=team`) to edit the lineup. The team can be reordered by dragging, with 44 px arrow controls for touch, or Alt + left/right arrows on a focused slot. The first slot leads the battle. Reordering changes the draft until Save team; reload restores the saved order. Team edits are disabled during active battles.
+Select **Healing** at the counter to check the saved team. The nurse confirms the result in the lobby and each team card shows HP, total PP and any status condition. The authenticated, read-only request to `GET /api/v1/adventure/recovery` uses the same lineup preparation as battle entry. Recovery happens automatically at the start of each battle. Save or undo team edits before checking again.
+
+Drag Pokémon, use the 44 px arrow buttons or press Alt + left or right arrow on a focused slot to reorder the team. The first Pokémon leads the battle. Select **Save team** to keep your changes. Reloading restores the last saved order. Team edits and checkups are disabled during battle.
 
 ## Authority and recovery
 

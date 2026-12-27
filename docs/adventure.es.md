@@ -44,9 +44,11 @@ La venta desde la colección requiere confirmación y devuelve la mitad del prec
 
 La entrada al combate utiliza dos franjas negras consecutivas y las omite con movimiento reducido. Durante la batalla se ocultan cabecera, footer, avisos del carrito y reglas: quedan el gimnasio, los Pokémon, el historial y los controles. La arena muestra ambos equipos, PS, estados y detalles de los movimientos en el escenario del gimnasio. Al recargar se mantiene esta vista; volver a los gimnasios recupera la navegación.
 
-`/aventura` abre el Centro Pokémon o reanuda el combate activo. El PC abre la colección y la máquina de curación muestra los PS, los PP totales y los estados del próximo combate mediante `GET /api/v1/adventure/recovery`. Esta consulta autenticada de solo lectura usa la misma preparación de equipo que la entrada en combate. La curación sigue siendo automática y no está disponible en plena batalla.
+`/aventura` abre el Centro Pokémon con **Mi equipo** a la vista. Los enlaces a `/aventura?tab=team` llevan al mismo Centro. Si hay un combate activo, se reanuda al entrar.
 
-En **Mi equipo** (`/aventura?tab=team`) se puede reordenar el equipo arrastrando, con flechas de 44 px para controles táctiles o con Alt + flecha izquierda/derecha sobre una plaza con foco. La primera plaza inicia el combate. Se modifica el borrador hasta pulsar «Guardar equipo»; al recargar vuelve el orden guardado. Durante un combate activo no se puede editar el equipo.
+Pulsa **Curación** en el mostrador para revisar el equipo guardado. La enfermera confirma el resultado en la propia escena y cada ficha muestra los PS, los PP totales y cualquier estado alterado. La consulta autenticada `GET /api/v1/adventure/recovery` usa la misma preparación que el siguiente combate y solo lee datos. El equipo se cura automáticamente al iniciar cada batalla. Si cambias el equipo, guarda o deshaz los cambios antes de volver a revisarlo.
+
+Para cambiar el orden, arrastra a tus Pokémon, usa las flechas de 44 px o pulsa Alt + flecha izquierda o derecha con el foco en una plaza. El primer Pokémon abre el combate. Los cambios se guardan al pulsar **Guardar equipo**. Al recargar se recupera el último orden guardado. Durante el combate se bloquean la edición y la revisión.
 
 ## Autoridad y recuperación
 
