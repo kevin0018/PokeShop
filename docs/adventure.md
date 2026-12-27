@@ -6,7 +6,7 @@ The adventure is a private, single-player Kanto challenge alongside the public c
 
 [![Actual local battle interface](adventure.png)](adventure.png)
 
-[Mobile interface](adventure-mobile.png) · [Trainer shop](catalog-trainer.png) · [Visitor atlas](catalog-visitor.png). Captured from the local preview.
+[Mobile interface](adventure-mobile.png) · [Trainer shop](catalog-trainer.png) · [Visitor atlas](catalog-visitor.png). These local screenshots use a sample catalog and a fictional trainer.
 
 [Gym leaders](gyms.png) · [Gyms on mobile](gyms-mobile.png). Each gym uses its type palette and a classic trainer PNG from [Pokémon Showdown's trainer sprites](https://play.pokemonshowdown.com/sprites/trainers/). Trainer artwork belongs to its respective rights holders. A portrait failure leaves the leader name and gym controls available.
 
@@ -14,17 +14,20 @@ The adventure is a private, single-player Kanto challenge alongside the public c
 
 ## Access and deployment
 
-Apply the additive migration before opening the adventure:
+For local development, apply the migrations and create an invitation.
 
 ```sh
 docker compose exec backend alembic upgrade head
 docker compose exec backend python -m src.adventure.invitations --hours 72
-docker compose exec backend python -m src.adventure.invitations --revoke CODE
+# Optional: revoke an unused invitation
+# docker compose exec backend python -m src.adventure.invitations --revoke CODE
 ```
 
-For production, use `docker compose -f compose.production.yaml ...`. Give the printed code directly to the visitor; do not publish it in the portfolio or commit it. Only the SHA-256 digest is stored. Codes expire, are single-use, and can be revoked before redemption. Issuance is available only through the owner CLI. Revoking an invitation does not disable an already registered account.
+For production, follow the [deployment runbook](deployment.md#server-paths-and-operation). Back up the database, build the release images and run `dc run --rm --no-deps backend alembic upgrade head` from the new release directory before starting the updated API.
 
-Set `ALLOWED_ORIGINS` to the exact public frontend origin(s), including the HTTPS scheme, in production. `ENVIRONMENT=production` enables Secure cookies. Sessions last seven days, are stored as digests, and use HttpOnly/SameSite=Strict cookies scoped to the adventure API. Authenticated writes also require the session-derived CSRF token returned by `/me`. Passwords use salted scrypt. Login and registration share persistent limits of 20 attempts per 15 minutes by network peer and username. Behind the existing frontend proxy the peer bucket is shared; forwarded client headers are deliberately not trusted. Password reset and email verification are outside this invitation-only version.
+Give the printed code directly to the visitor. Do not publish it in the portfolio or commit it. Only the SHA-256 digest is stored. Codes expire, are single-use, and can be revoked before redemption. Issuance is available only through the owner CLI. Revoking an invitation does not disable an already registered account.
+
+Set `ALLOWED_ORIGINS` to the exact public frontend origin(s), including the HTTPS scheme, in production. `ENVIRONMENT=production` enables Secure cookies. Sessions last seven days, are stored as digests, and use HttpOnly/SameSite=Strict cookies scoped to the adventure API. Authenticated writes require the CSRF token from `GET /session` or `GET /me`. `GET /session` returns `null` for guests. Passwords use salted scrypt. Login and registration share persistent limits of 20 attempts per 15 minutes by network peer and username. Behind the existing frontend proxy the peer bucket is shared; forwarded client headers are deliberately not trusted. Password reset and email verification are outside this invitation-only version.
 
 ## Rules and economy
 
@@ -65,7 +68,7 @@ The turn indicator opens a battle history grouped by resolved turn, with the pla
 
 Under `/api/v1/adventure`, `POST /evolutions` requires `pokemon_id`, `target_id`, the quoted `cost` and a UUID `request_id`. Migration `006` extends the transaction ledger for this operation. The API checks the server price and available funds before changing the species, deducting credits and recording a receipt in one transaction. Retrying the same confirmation returns the existing receipt. Downgrading to `005` preserves prior receipts and blocks new evolution receipts. Turn revisions protect level gains and the trainer lock serializes evolution with checkout and sales. `GET /battles` lists ten of the signed-in trainer’s completed battles per page. Pass the last ID as `before` to fetch older results. `GET /battles/{id}` supplies the recorded events for playback without rolling again or granting rewards. Existing snapshots retain their original moves. Incomplete recordings show only the available events.
 
-Verified locally on 2026-10-03: 25 adventure tests, 22 existing backend regression tests, 19 frontend unit tests passed. The 33-test catalog/cart Chrome suite passed during the redesign, and targeted checks plus the complete adventure journey were repeated after the latest UI changes. Type checking, ESLint, production build and Ruff passed. Browser coverage includes registration, purchases, team persistence, battle reload, language changes, 320/375/414/768/1280 px layouts, first victory and unlocking, logout/login, and a committed attack whose response is deliberately lost and recovered without replay. A seeded test using imported Kanto base stats verifies an affordable route through all six gyms; this demonstrates feasibility, not comprehensive game balance.
+Local checks of `0396973` on 27 December 2026 passed 55 Chromium tests and 29 frontend unit tests. A selection of 59 API and backend tests passed against disposable databases. Browser coverage includes registration, purchases, team persistence, battle reload, language changes, 320/375/414/768/1280 px layouts, first victory and unlocking, evolution with credits, battle replays, logout/login and recovery of a committed attack after a lost response. A seeded test using imported Kanto base stats verifies an affordable route through all six gyms.
 
 Run API tests against a separately created, migrated database whose name starts with `adventure_test`. The suite truncates adventure tables and writes biological fixtures there; never point it at a real catalog database.
 
