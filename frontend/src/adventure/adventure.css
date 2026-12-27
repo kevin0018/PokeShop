@@ -2945,3 +2945,20 @@
     animation: none !important;
   }
 }
+
+.battle-condition {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 2px 4px;
+  background: #754090;
+  border-radius: 3px;
+  color: white;
+  font: 700 11px/1.2 var(--font-mono);
+}
+.battle-condition[data-condition='burn'] {
+  background: #a53d2a;
+}
+.battle-condition[data-condition='paralysis'] {
+  color: #29393b;
+  background: #f5cd56;
+}

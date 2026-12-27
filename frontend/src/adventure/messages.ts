@@ -104,6 +104,11 @@ export const adventureEn = {
   noReward: 'Practice complete. This badge’s reward has already been claimed.',
   recovered: 'Your team will be fully recovered for the next battle.',
   backToGyms: 'Back to gyms',
+  effects: { poison: 'Poison', paralysis: 'Paralysis', burn: 'Burn', drain: 'Drain' },
+  conditionLine: '{name} · {condition}!',
+  residualLine: '{condition} · {name} lost {amount} HP.',
+  healLine: '{name} recovered {amount} HP.',
+  immobileLine: '{name} is paralyzed and cannot move!',
   attackLine: '{name} used {move}.',
   damageLine: '{name} lost {amount} HP.',
   missLine: 'The attack missed.',
@@ -140,7 +145,7 @@ export const adventureEn = {
   retry: 'Try again',
   rulesTitle: 'A small, classic battle ruleset',
   rules:
-    'Types, speed, physical/special damage, priority, accuracy and PP matter. Passive abilities, statuses and secondary move effects are not active. Low Kick uses fixed power; draining moves do not heal. Switching spends a turn. Defeat costs no credits.',
+    'Types, speed, physical/special damage, priority, accuracy and PP matter. Poison takes 1/8 of max HP per turn. Burn takes 1/16 and halves physical damage dealt. Paralysis halves speed and prevents 25% of attacks. Only one condition applies at a time. Switching pauses damage. Mega Drain restores half the damage dealt. Switching spends a turn. Defeat costs no credits.',
   errors: {
     invalidCart: 'Check your cart. Each available Pokémon can be bought once.',
     invalidTransaction: 'This confirmation belongs to another operation. Refresh and try again.',
@@ -176,6 +181,11 @@ export const adventureEn = {
 }
 
 export const adventureEs = {
+  effects: { poison: 'Veneno', paralysis: 'Parálisis', burn: 'Quemadura', drain: 'Absorción' },
+  conditionLine: '¡{name} · {condition}!',
+  residualLine: '{condition} · {name} perdió {amount} PS.',
+  healLine: '{name} recuperó {amount} PS.',
+  immobileLine: '¡La parálisis impide que {name} se mueva!',
   nav: 'Aventura',
   title: 'Tu equipo',
   privateAccess: 'Acceso de entrenadores',
@@ -317,7 +327,7 @@ export const adventureEs = {
   retry: 'Volver a intentar',
   rulesTitle: 'Un combate clásico con reglas sencillas',
   rules:
-    'Importan los tipos, velocidad, daño físico/especial, prioridad, precisión y PP. No se aplican habilidades pasivas, estados ni efectos secundarios. Patada baja tiene potencia fija; los movimientos de absorción no curan. Cambiar consume un turno. Perder no cuesta créditos.',
+    'Importan los tipos, velocidad, daño físico/especial, prioridad, precisión y PP. El veneno resta 1/8 de los PS máximos por turno. La quemadura resta 1/16 y reduce a la mitad el daño físico causado. La parálisis reduce la velocidad a la mitad e impide atacar un 25 % de las veces. Solo se aplica un estado a la vez. En reserva se pausa el daño. Megaagotar recupera la mitad del daño causado. Cambiar consume un turno. Perder no cuesta créditos.',
   errors: {
     invalidCart: 'Revisa el carrito. Solo puedes comprar un ejemplar de cada Pokémon disponible.',
     invalidTransaction:

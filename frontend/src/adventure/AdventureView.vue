@@ -433,7 +433,16 @@ function eventText(event: BattleEvent) {
             : ''
     return `${t('adventure.damageLine', { name: pokemonName, amount: event.amount })}${effect ? ' ' + t(`adventure.${effect}`) : ''}`
   }
+  if (event.kind === 'condition' || event.kind === 'residual')
+    return t(`adventure.${event.kind}Line`, {
+      name: pokemonName,
+      condition: t(`adventure.effects.${event.condition}`),
+      amount: event.amount ?? 0,
+    })
+  if (event.kind === 'heal')
+    return t('adventure.healLine', { name: pokemonName, amount: event.amount })
   const key = {
+    immobile: 'immobileLine',
     miss: 'missLine',
     switch: 'switchLine',
     faint: 'faintLine',
@@ -474,6 +483,7 @@ async function play(action: {
             : ''
       if (event.side && displayed.value) {
         const member = displayed.value[event.side].find((p) => p.id === event.pokemon)
+        if (member && event.condition) member.condition = event.condition
         if (member && event.hp !== undefined) member.hp = event.hp
         if (event.kind === 'switch') {
           displayed.value[`${event.side}_active`] = displayed.value[event.side].findIndex(
@@ -725,7 +735,15 @@ function health(pokemon: Fighter) {
             <strong>{{ name(opponent) }}</strong
             ><span>{{ t('adventure.level', { level: opponent.level }) }}</span>
             <progress :value="opponent.hp" :max="opponent.max_hp" :aria-label="health(opponent)" />
-            <small>{{ opponent.hp }} / {{ opponent.max_hp }}</small>
+            <small
+              ><b
+                v-if="opponent.condition"
+                class="battle-condition"
+                :data-condition="opponent.condition"
+                >{{ t('adventure.effects.' + opponent.condition) }}</b
+              >
+              {{ opponent.hp }} / {{ opponent.max_hp }}</small
+            >
           </div>
           <BattleSprite
             class="battle-sprite enemy-sprite"
@@ -745,7 +763,15 @@ function health(pokemon: Fighter) {
             <strong>{{ name(player) }}</strong
             ><span>{{ t('adventure.level', { level: player.level }) }}</span>
             <progress :value="player.hp" :max="player.max_hp" :aria-label="health(player)" />
-            <small>{{ player.hp }} / {{ player.max_hp }}</small>
+            <small
+              ><b
+                v-if="player.condition"
+                class="battle-condition"
+                :data-condition="player.condition"
+                >{{ t('adventure.effects.' + player.condition) }}</b
+              >
+              {{ player.hp }} / {{ player.max_hp }}</small
+            >
           </div>
         </div>
         <div class="battle-console">
@@ -789,11 +815,19 @@ function health(pokemon: Fighter) {
                 :data-type="move.type"
                 :disabled="blocked || move.pp <= 0"
                 :aria-label="t('adventure.move', { name: move.names[locale] })"
+                :aria-description="
+                  move.effect
+                    ? t('adventure.effects.' + move.effect) + ' ' + move.chance + '%'
+                    : undefined
+                "
                 @click="play({ kind: 'move', move: move.id })"
               >
                 <strong>{{ move.names[locale] }}</strong
                 ><span>{{ t('adventure.power', { power: move.power }) }}</span
                 ><small>{{ t('adventure.pp', { current: move.pp, max: move.max_pp }) }}</small>
+                <small v-if="move.effect"
+                  >{{ t('adventure.effects.' + move.effect) }} {{ move.chance }}%</small
+                >
               </button>
               <button
                 v-if="allPpGone"
@@ -816,7 +850,15 @@ function health(pokemon: Fighter) {
                 @click="play({ kind: 'switch', slot })"
               >
                 <img :src="member.front" alt="" /><span>{{ name(member) }}</span
-                ><small>{{ member.hp }} / {{ member.max_hp }}</small>
+                ><small
+                  ><b
+                    v-if="member.condition"
+                    class="battle-condition"
+                    :data-condition="member.condition"
+                    >{{ t('adventure.effects.' + member.condition) }}</b
+                  >
+                  {{ member.hp }} / {{ member.max_hp }}</small
+                >
               </button>
             </div>
             <div v-if="leaving" class="leave-confirm">

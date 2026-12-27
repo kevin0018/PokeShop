@@ -11,7 +11,10 @@ export interface Companion {
   sale_price?: number
   stats: Record<string, number>
 }
+export type Condition = 'poison' | 'burn' | 'paralysis'
 export interface Move {
+  effect?: Condition | 'drain'
+  chance?: number
   id: string
   names: Record<string, string>
   type: string
@@ -21,6 +24,7 @@ export interface Move {
   max_pp: number
 }
 export interface Fighter {
+  condition?: Condition | null
   id: number
   name: string
   names: Record<string, string>
@@ -33,7 +37,19 @@ export interface Fighter {
   moves: Move[]
 }
 export interface BattleEvent {
-  kind: 'attack' | 'damage' | 'miss' | 'switch' | 'faint' | 'recoil' | 'surrender'
+  kind:
+    | 'attack'
+    | 'damage'
+    | 'miss'
+    | 'switch'
+    | 'faint'
+    | 'recoil'
+    | 'surrender'
+    | 'condition'
+    | 'residual'
+    | 'immobile'
+    | 'heal'
+  condition?: Condition
   side?: 'player' | 'opponent'
   pokemon?: number
   move?: string
