@@ -42,7 +42,7 @@ In **Gyms**, focus a city to inspect its leader. Select an unlocked city to batt
 
 Selling from the collection requires confirmation and returns half the original paid price, rounded down. The server removes the Pokémon from both collection and saved team. Sales are blocked during active battles. Checkout validates every cart line and available credits in one transaction; any failure rolls back all lines. Migration `004` adds durable, trainer-scoped receipts for checkout and sales. Retrying the same request after a lost response returns the original receipt without charging or refunding again. Draft carts persist per trainer in browser storage; they do not grant ownership.
 
-Battle entry uses two consecutive black wipes and skips them with reduced motion. During battle the header, footer, cart notices and rules are hidden, leaving the gym, fighters, turn history and battle controls in focus. The arena shows both teams, HP, conditions and move details against the gym scenery. Reloads retain this focused view; returning to the gyms restores navigation.
+Each gym has its own pixel-art setting. The leader portrait, HP gauges and status conditions appear on the field. Select the turn number to open the battle history. Short landscape screens place the controls to the right of the field. Reloading resumes the battle. Returning to the gyms restores navigation. Reduced motion skips the entrance and shows the turn result immediately.
 
 `/aventura` opens the Pokémon Center with **My team** already visible. Links to `/aventura?tab=team` open the same Center. If a battle is in progress, it resumes on entry.
 
