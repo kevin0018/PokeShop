@@ -20,10 +20,25 @@ export const useCartStore = defineStore('cart', () => {
       else demoEntries.value = value
     },
   })
+  const loading = ref(false)
+  const error = ref(false)
+  let hydration = 0
+  const storageFailed = ref(false)
+  const noticeEvent = ref<{
+    key: 'adjusted' | 'maximum' | 'added' | 'removed' | 'cartCleared'
+    name?: string
+    id?: number
+    count?: number
+  } | null>(null)
   const trainerKey = () => `pokeshop.trainer-cart.v1.${game.trainer?.username}`
   watch(
     () => game.trainer?.username,
     (username) => {
+      hydration++
+      loading.value = false
+      error.value = false
+      storageFailed.value = false
+      noticeEvent.value = null
       trainerEntries.value = []
       checkoutId.value = crypto.randomUUID()
       if (!username) return
@@ -38,15 +53,9 @@ export const useCartStore = defineStore('cart', () => {
         /* An unavailable storage leaves an empty draft. */
       }
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   )
   const recentIds = ref(readRecentIds())
-  const noticeEvent = ref<{
-    key: 'adjusted' | 'maximum' | 'added' | 'removed' | 'cartCleared'
-    name?: string
-    id?: number
-    count?: number
-  } | null>(null)
   const notice = computed(() =>
     noticeEvent.value
       ? i18n.global.t(noticeEvent.value.key, {
@@ -57,7 +66,6 @@ export const useCartStore = defineStore('cart', () => {
         })
       : '',
   )
-  const storageFailed = ref(false)
   const storageWarning = computed(() =>
     storageFailed.value ? i18n.global.t('storageWarning') : '',
   )
@@ -92,6 +100,8 @@ export const useCartStore = defineStore('cart', () => {
     lines.value.reduce((sum, line) => sum + line.quantity * line.pokemon.price_cents, 0),
   )
   const recentLines = computed(() => {
+    // Trainer drafts have one line per species, already in insertion order.
+    if (game.trainer) return lines.value.slice(-3).reverse()
     const ids = [
       ...new Set([...recentIds.value, ...entries.value.map((entry) => entry.id).reverse()]),
     ]
@@ -119,16 +129,15 @@ export const useCartStore = defineStore('cart', () => {
     recentIds.value = recentIds.value.filter((id) => entries.value.some((entry) => entry.id === id))
     storageFailed.value = !saveCart(entries.value, recentIds.value)
   }
-  const loading = ref(false)
-  const error = ref(false)
   async function hydrate() {
     if (game.trainer) return
+    const request = ++hydration
     loading.value = true
     error.value = false
     try {
       const requested = new Set(entries.value.map((e) => e.id))
       const fresh = await catalog.hydrate([...requested])
-      if (game.trainer) return
+      if (request !== hydration) return
       const updated = entries.value.flatMap((entry) => {
         if (!requested.has(entry.id)) return [entry]
         const product = fresh.find((p) => p.id === entry.id)
@@ -142,9 +151,9 @@ export const useCartStore = defineStore('cart', () => {
         persist()
       }
     } catch {
-      error.value = true
+      if (request === hydration) error.value = true
     } finally {
-      loading.value = false
+      if (request === hydration) loading.value = false
     }
   }
   function add(id: number) {
@@ -191,17 +200,19 @@ export const useCartStore = defineStore('cart', () => {
   function clear() {
     if (game.busy) return
     entries.value = []
-    recentIds.value = []
     error.value = false
     noticeEvent.value = { key: 'cartCleared' }
     persist()
   }
   async function checkout() {
+    const owner = game.trainer?.username
+    const requestId = checkoutId.value
     const result = await game.mutate('/checkout', 'POST', {
       ids: entries.value.map((entry) => entry.id),
-      request_id: checkoutId.value,
+      request_id: requestId,
     })
-    if (result) clear()
+    // The session refresh after the POST may have selected a different draft.
+    if (result && owner === game.trainer?.username && requestId === checkoutId.value) clear()
     return result
   }
   return {

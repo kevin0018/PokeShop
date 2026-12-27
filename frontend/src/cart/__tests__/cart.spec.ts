@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { parseCart } from '../domain/cart'
 import { useCartStore } from '../application/cartStore'
 import { useCatalogStore } from '@/pokemon/application/catalogStore'
+import { useAdventureStore, type Trainer } from '@/adventure/store'
 
 const pokemon = {
   id: 25,
@@ -134,4 +135,105 @@ describe('cart preview and clearing', () => {
     expect(JSON.parse(localStorage.getItem('pokeshop.cart.v1')!)).toEqual([])
     expect(JSON.parse(localStorage.getItem('pokeshop.cart.v1.recent')!)).toEqual([])
   })
+})
+
+describe('catalog cart isolation', () => {
+  function trainer(username: string): Trainer {
+    return {
+      username,
+      credits: 1000,
+      team: [],
+      collection: [],
+      medals: [],
+      csrf_token: '',
+      battle_id: null,
+    }
+  }
+
+  function setup() {
+    const game = useAdventureStore()
+    const products = [1, 4, 7].map((id) => ({ ...pokemon, id }))
+    useCatalogStore().items = products
+    game.shop = products.map((product) => ({ ...product, names: {}, price: 200, stats: {} }))
+    return { cart: useCartStore(), game }
+  }
+
+  it('switches drafts immediately and keeps recent items and notices in their own catalog', () => {
+    const { game, cart } = setup()
+    const preview = () => cart.recentLines.map((line) => line.pokemon.id)
+    for (const id of [1, 4, 1]) cart.add(id)
+    expect(preview()).toEqual([1, 4])
+    game.trainer = trainer('first')
+    expect(cart.noticeEvent).toBeNull()
+    expect(cart.count).toBe(0)
+    for (const id of [1, 4, 7]) cart.add(id)
+    expect(preview()).toEqual([7, 4, 1])
+    game.trainer = trainer('second')
+    expect(cart.entries).toEqual([])
+    expect(cart.noticeEvent).toBeNull()
+    cart.add(7)
+    game.trainer = trainer('first')
+    expect(preview()).toEqual([7, 4, 1])
+    cart.clear()
+    game.trainer = trainer('second')
+    expect(preview()).toEqual([7])
+    game.trainer = null
+    expect(preview()).toEqual([1, 4])
+    expect(cart.count).toBe(3)
+  })
+
+  it('does not block a trainer cart with a pending or failed guest catalog request', async () => {
+    const { game, cart } = setup()
+    cart.add(1)
+    vi.spyOn(useCatalogStore(), 'hydrate').mockRejectedValue(new Error('offline'))
+    const pending = cart.hydrate()
+    game.trainer = trainer('first')
+    expect(cart.loading).toBe(false)
+    await pending
+    expect(cart.error).toBe(false)
+    cart.add(7)
+    expect(cart.total).toBe(200)
+  })
+
+  it('resumes the same checkout after signing back in and clears it on confirmation', async () => {
+    const { game, cart } = setup()
+    game.trainer = trainer('first')
+    cart.add(1)
+    const send = vi
+      .spyOn(game, 'mutate')
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ok: true })
+    await cart.checkout()
+    game.trainer = null
+    game.trainer = trainer('first')
+    expect(cart.count).toBe(1)
+    await cart.checkout()
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
+    expect(cart.count).toBe(0)
+  })
+
+  it.each(['second', null])(
+    'preserves the next draft when checkout returns after switching to %s',
+    async (username) => {
+      const { game, cart } = setup()
+      const next = username ? trainer(username) : null
+      game.trainer = next
+      cart.add(7)
+      const key = username ? 'pokeshop.trainer-cart.v1.second' : 'pokeshop.cart.v1'
+      const stored = localStorage.getItem(key)
+      game.trainer = trainer('first')
+      cart.add(1)
+      const send = vi.spyOn(game, 'mutate').mockResolvedValue({ ok: true })
+      const pending = cart.checkout()
+      game.trainer = next
+      await pending
+      expect(send).toHaveBeenCalledWith('/checkout', 'POST', {
+        ids: [1],
+        request_id: expect.any(String),
+      })
+      expect(cart.entries).toEqual([{ id: 7, quantity: 1 }])
+      expect(localStorage.getItem(key)).toBe(stored)
+      expect(cart.noticeEvent).toBeNull()
+    },
+  )
 })
