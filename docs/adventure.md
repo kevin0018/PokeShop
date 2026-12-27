@@ -6,7 +6,7 @@ The adventure is a private, single-player Kanto challenge alongside the public c
 
 [![Actual local battle interface](adventure.png)](adventure.png)
 
-[Mobile interface](adventure-mobile.png) · [Catalog purchases](catalog-trainer.png). Captured from the local preview.
+[Mobile interface](adventure-mobile.png) · [Trainer shop](catalog-trainer.png) · [Visitor atlas](catalog-visitor.png). Captured from the local preview.
 
 [Gym leaders](gyms.png) · [Gyms on mobile](gyms-mobile.png). Each gym uses its type palette and a classic trainer PNG from [Pokémon Showdown's trainer sprites](https://play.pokemonshowdown.com/sprites/trainers/). Trainer artwork belongs to its respective rights holders. A portrait failure leaves the leader name and gym controls available.
 
@@ -30,7 +30,8 @@ Set `ALLOWED_ORIGINS` to the exact public frontend origin(s), including the HTTP
 
 In **Gyms**, focus a city to inspect its leader. Select an unlocked city to battle. Open **Battle replays** to choose a finished battle, step through its turns or start and pause playback.
 
-- Purchases reuse `/catalogo`, its existing cards, search, filters, pagination and detail views. Signed-in trainers see server-priced credits and add Pokémon to the existing cart and confirm the whole purchase there. The catalog initially filters to the 26 Kanto Pokémon currently supported in battle; turning off the playable filter shows the full catalog and marks unsupported Pokémon. Price ordering uses credit prices. The anonymous demonstration keeps its euro cart. There is one copy of each species per trainer, no trading or real payments.
+- In `/catalogo`, visitors browse an illustrated atlas with up to three Pokémon per spread and fictional euro prices. Signed-in trainers select a species on the shop shelves, inspect its details at the counter and add it to their trainer cart. The shop displays 12 choices per page on larger screens and six on phones. Search, filters, sorting and pagination stay in the URL.
+- The shop defaults to the 26 playable species. Turn off the playable filter to see the full catalog, including unavailable species. Prices and the budget filter use server-provided credits. Confirm the whole order in the cart. Guest and trainer carts are separate. Each trainer can own one of each species. No trading or real payments.
 - Credit price is `100 + 2 × max(0, sum(base stats) − 250)`, rounded to the nearest ten, with a minimum of 100. This is independent of the catalog's euro demonstration prices and shared fictional stock. It is an initial balancing policy, not a competitive valuation.
 - Apply migrations `005` and `006` before updating the API. New and existing companions start at level 50. Every win, including practice, adds one level to the battle roster up to 56. New levels take effect in the next battle. Losses and withdrawals grant no levels. Gym levels remain 28, 34, 38, 42, 46 and 50.
 - Save the team and open **Pokémon Center → Evolutions**. The three starter families can evolve at levels 51 and 53. At 52 Pikachu can become Raichu and Eevee can become Vaporeon, Jolteon or Flareon. Evolution is optional and permanent. Stages unlocked at levels 51, 52 and 53 cost 50, 100 and 150 fictional credits respectively, even for higher-level companions. The confirmation shows the current balance, cost and remaining balance. It keeps the level, team slot and original sale value. The server rejects duplicate species and changes during battle.
