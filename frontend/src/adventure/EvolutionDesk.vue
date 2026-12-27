@@ -10,7 +10,21 @@ const emit = defineEmits<{ evolved: [] }>()
 const game = useAdventureStore()
 const { t, locale } = useI18n()
 const dialog = ref<HTMLDialogElement>()
-const choice = ref<{ source: Companion; target: Companion }>()
+type Option = { source: Companion; target: Companion; cost: number }
+const choice = ref<Option>()
+const balance = computed(() => game.trainer?.credits ?? 0)
+const affordable = computed(
+  () =>
+    choice.value &&
+    Number.isInteger(choice.value.cost) &&
+    choice.value.cost > 0 &&
+    balance.value >= choice.value.cost,
+)
+let requestId = ''
+function select(option?: Option) {
+  choice.value = option
+  requestId = option ? crypto.randomUUID() : ''
+}
 const success = ref('')
 const selectedId = ref<number>()
 const name = (p: Companion) => p.names[locale.value] || p.name
@@ -31,18 +45,21 @@ const visibleOptions = computed(() =>
 function openDesk(id?: number) {
   selectedId.value = id
   const ready = visibleOptions.value.filter((option) => option.ready)
-  choice.value = id && ready.length === 1 ? ready[0] : undefined
+  select(id && ready.length === 1 ? ready[0] : undefined)
   success.value = ''
   dialog.value?.showModal()
 }
 defineExpose({ openDesk })
 async function confirm() {
-  if (!choice.value) return
-  const { source, target } = choice.value
+  if (!choice.value || !affordable.value || game.busy) return
+  const { source, target, cost } = choice.value
   const result = await game.mutate('/evolutions', 'POST', {
     pokemon_id: source.id,
     target_id: target.id,
+    cost,
+    request_id: requestId,
   })
+  if (!result && game.error === 'connectionError') return
   choice.value = undefined
   selectedId.value = undefined
   if (result) {
@@ -102,6 +119,23 @@ async function confirm() {
           })
         }}
       </p>
+      <dl class="evolution-quote">
+        <div>
+          <dt>{{ t('adventure.funds') }}</dt>
+          <dd>{{ t('adventure.credits', { amount: balance }) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('adventure.cost') }}</dt>
+          <dd>{{ t('adventure.credits', { amount: choice.cost }) }}</dd>
+        </div>
+        <div v-if="affordable">
+          <dt>{{ t('adventure.afterEvolution') }}</dt>
+          <dd>{{ t('adventure.credits', { amount: balance - choice.cost }) }}</dd>
+        </div>
+      </dl>
+      <p v-if="!affordable" role="status">
+        {{ t('adventure.shortfall', { amount: choice.cost - balance }) }}
+      </p>
       <button
         class="button secondary"
         :disabled="game.busy"
@@ -109,7 +143,7 @@ async function confirm() {
       >
         {{ t('adventure.cancelSale') }}
       </button>
-      <button class="button primary" :disabled="disabled" @click="confirm">
+      <button class="button primary" :disabled="disabled || !affordable" @click="confirm">
         {{ t('adventure.confirmEvolution') }}
       </button>
     </template>
@@ -124,7 +158,8 @@ async function confirm() {
         :aria-label="
           t('adventure.evolve', { source: name(option.source), target: name(option.target) })
         "
-        @click="choice = option"
+        :aria-describedby="'evolution-price-' + option.id"
+        @click="select(option)"
       >
         <span class="evolution-pokemon">
           <BattleSprite
@@ -153,12 +188,41 @@ async function confirm() {
                 : t('adventure.level', { level: option.level })
           }}</small></span
         >
+        <span class="option-cost" :id="'evolution-price-' + option.id">{{
+          t('adventure.credits', { amount: option.cost })
+        }}</span>
       </button>
     </template>
   </dialog>
 </template>
 
 <style scoped>
+.evolution-quote {
+  margin: 16px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.evolution-quote div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+.evolution-quote div:last-child {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+  padding-top: 10px;
+  font-weight: 700;
+}
+.evolution-quote dd {
+  margin: 0;
+  text-align: right;
+}
+.option-cost {
+  grid-column: 1/-1;
+  color: var(--purple);
+}
+
 .evolution-preview {
   display: flex;
   align-items: center;

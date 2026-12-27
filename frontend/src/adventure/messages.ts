@@ -34,6 +34,10 @@ export const adventureEn = {
     'This permanently replaces {source} with {target} in your collection and team. Its level and sale value stay the same.',
   confirmEvolution: 'Confirm evolution',
   evolved: '{source} evolved into {target}!',
+  funds: 'Balance',
+  cost: 'Evolution cost',
+  afterEvolution: 'Remaining balance',
+  shortfall: 'You need {amount} more credits.',
   closeEvolutions: 'Close evolutions',
   gymsTab: 'Gyms',
   teamTitle: 'Who is coming with you?',
@@ -192,6 +196,8 @@ export const adventureEn = {
   rules:
     'Types, speed, physical/special damage, priority, accuracy and PP matter. Poison takes 1/8 of max HP per turn. Burn takes 1/16 and halves physical damage dealt. Paralysis halves speed and prevents 25% of attacks. Only one condition applies at a time. Switching pauses damage. Mega Drain restores half the damage dealt. Switching spends a turn. Defeat costs no credits.',
   errors: {
+    notEnoughEvolutionCredits: 'You need more credits for this evolution.',
+    evolutionPriceChanged: 'The price changed. Review the current cost and confirm again.',
     invalidEvolution: 'Check the required level and choose an available evolution.',
     invalidCart: 'Check your cart. Each available Pokémon can be bought once.',
     invalidTransaction: 'This confirmation belongs to another operation. Refresh and try again.',
@@ -267,6 +273,10 @@ export const adventureEs = {
     '{target} sustituirá a {source} en tu colección y equipo para siempre. Conservará su nivel y valor de venta.',
   confirmEvolution: 'Confirmar evolución',
   evolved: '¡{source} ha evolucionado a {target}!',
+  funds: 'Saldo actual',
+  cost: 'Coste de evolución',
+  afterEvolution: 'Saldo restante',
+  shortfall: 'Te faltan {amount} créditos.',
   closeEvolutions: 'Cerrar evoluciones',
   gymsTab: 'Gimnasios',
   teamTitle: '¿Quién viene contigo?',
@@ -420,6 +430,8 @@ export const adventureEs = {
   rules:
     'Importan los tipos, velocidad, daño físico/especial, prioridad, precisión y PP. El veneno resta 1/8 de los PS máximos por turno. La quemadura resta 1/16 y reduce a la mitad el daño físico causado. La parálisis reduce la velocidad a la mitad e impide atacar un 25 % de las veces. Solo se aplica un estado a la vez. En reserva se pausa el daño. Megaagotar recupera la mitad del daño causado. Cambiar consume un turno. Perder no cuesta créditos.',
   errors: {
+    notEnoughEvolutionCredits: 'No tienes créditos suficientes para esta evolución.',
+    evolutionPriceChanged: 'El precio ha cambiado. Revisa el coste antes de confirmar de nuevo.',
     invalidEvolution: 'Comprueba el nivel necesario y elige una evolución disponible.',
     invalidCart: 'Revisa el carrito. Solo puedes comprar un ejemplar de cada Pokémon disponible.',
     invalidTransaction:

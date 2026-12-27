@@ -13,7 +13,7 @@ export interface Companion {
 }
 export interface TrainedCompanion extends Companion {
   level: number
-  evolutions: { id: number; level: number; ready: boolean }[]
+  evolutions: { id: number; level: number; ready: boolean; cost: number }[]
 }
 export type Condition = 'poison' | 'burn' | 'paralysis'
 export interface Move {
