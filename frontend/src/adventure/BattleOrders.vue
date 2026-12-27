@@ -75,7 +75,7 @@ watch(
         {{ t('adventure.retire') }}
       </button>
     </div>
-    <div v-if="command === 'moves'" class="battle-moves">
+    <div class="battle-moves" :inert="command !== 'moves' || undefined">
       <button
         v-if="allPpGone"
         class="struggle"
@@ -113,7 +113,7 @@ watch(
         </span>
       </button>
     </div>
-    <div v-else class="battle-party">
+    <div class="battle-party" :inert="command !== 'team' || undefined">
       <p id="switch-cost">{{ t('adventure.switchCost') }}</p>
       <div
         class="battle-bench"
