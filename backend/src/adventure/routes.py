@@ -48,6 +48,10 @@ class Sale(Purchase):
     request_id: uuid.UUID
 
 
+class Evolution(Purchase):
+    target_id: int = Field(gt=0)
+
+
 class Team(BaseModel):
     ids: list[int] = Field(max_length=6)
 
@@ -204,6 +208,14 @@ async def sell(body: Sale, request: Request, db=Depends(get_engine)):
     async with db.begin() as conn:
         trainer = await service.session(conn, token_from(request), lock=True)
         return await service.sell(conn, trainer, body.pokemon_id, body.request_id)
+
+
+@router.post("/evolutions")
+async def evolve(body: Evolution, request: Request, db=Depends(get_engine)):
+    mutation(request)
+    async with db.begin() as conn:
+        trainer = await service.session(conn, token_from(request), lock=True)
+        return await service.evolve(conn, trainer, body.pokemon_id, body.target_id)
 
 
 @router.post("/battles", status_code=201)

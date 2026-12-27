@@ -20,7 +20,7 @@ test('opening Adventure as a guest checks the session once', async ({ page }) =>
   const session = page.waitForResponse(
     (response) => new URL(response.url()).pathname === sessionPath,
   )
-  await page.goto('/aventura', { waitUntil: 'networkidle' })
+  await page.goto('/aventura')
   await expect(page.locator('#trainer-password')).toBeVisible()
   const response = await session
   expect(response.status()).toBe(200)
@@ -43,7 +43,9 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.setViewportSize({ width: 375, height: 900 })
   await page.goto('/aventura')
-  await expect(page.getByRole('heading', { name: 'Tu equipo', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Acceso de entrenadores', exact: true }),
+  ).toBeVisible()
   const account = page.getByRole('button', { name: 'Mi cuenta', exact: true })
   await account.click()
   await expect(page.getByRole('menuitem', { name: 'Entrar', exact: true })).toBeVisible()
@@ -97,7 +99,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
     ).toHaveAccessibleName('En el carrito')
   }
   await page.getByRole('link', { name: 'Charmander', exact: true }).click()
-  await expect(page.locator('.detail-copy .catalog-purchase strong')).toHaveText('220 créditos')
+  await expect(page.locator('.detail-purchase .catalog-purchase strong')).toHaveText('220 créditos')
   await expect(page.locator('.detail-price')).toHaveCount(0)
   await page.getByRole('button', { name: 'Añadir Charmander al carrito', exact: true }).click()
   await expect(page.getByRole('button', { name: 'En el carrito', exact: true })).toBeDisabled()
@@ -126,7 +128,8 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await expect(page.getByRole('alert')).toContainText('recuperado tu progreso')
   await page.reload()
   await page.getByRole('button', { name: 'Confirmar compra', exact: true }).click()
-  await expect(page.getByText('Compra completada.', { exact: false })).toBeVisible()
+  await expect(page.locator('.mart-receipt li')).toHaveCount(3)
+  await expect(page.locator('.mart-receipt')).toContainText('690 créditos')
   await expect(page.locator('.cart-line')).toHaveCount(0)
   await page.goto('/catalogo')
   await expect(page.locator('.catalog-trainer')).toContainText('310 créditos')
@@ -154,7 +157,9 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Abrir PC', exact: true })).toBeFocused()
   await page.getByRole('button', { name: 'Guardar equipo', exact: true }).click()
-  await expect(page.getByText('Equipo guardado', { exact: true })).toBeVisible()
+  await expect(
+    page.locator('.team-save').getByText('Equipo guardado', { exact: true }),
+  ).toBeVisible()
   await page.reload()
   await expect(page.locator('.team-slot.occupied')).toHaveCount(3)
   await page.getByRole('button', { name: 'Mover a Squirtle antes', exact: true }).click()
@@ -251,6 +256,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.reload()
   await page.getByRole('button', { name: 'Fight', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Use Vine whip', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Use Sludge bomb' })).toContainText('Poison 30%')
   await checkBattleWidths(page)
   await page.evaluate(() => localStorage.setItem('pokeshop.locale', 'es'))
   await page.reload()
@@ -306,6 +312,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await expect(
     page.getByRole('heading', { name: '¡Medalla conseguida!', exact: true }),
   ).toBeVisible()
+  await expect(page.locator('.battle-result')).toContainText('Subida de nivel')
   await expect(page.getByText('Has ganado 150 créditos.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Ver historial: turno 3', exact: true }).click()
   await expect(page.locator('.history-turn')).toHaveCount(2)
@@ -359,6 +366,19 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Abrir PC', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Seleccionar a Charmander' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /Evoluciones/ }).click()
+  await page.getByRole('button', { name: 'Evolucionar de Bulbasaur a Ivysaur' }).click()
+  await page.getByRole('button', { name: 'Confirmar evolución' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Bulbasaur ha evolucionado a Ivysaur')
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(page.locator('.team-slot > strong')).toHaveText(['Ivysaur', 'Squirtle'])
+  await expect(page.locator('.team-slot').first()).toContainText('Nivel 51')
+  await page.getByRole('button', { name: /Evoluciones/ }).click()
+  await expect(
+    page.getByRole('button', { name: 'Evolucionar de Ivysaur a Venusaur' }),
+  ).toBeDisabled()
   await page.keyboard.press('Escape')
   expect(errors).toEqual([])
 })

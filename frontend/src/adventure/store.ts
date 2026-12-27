@@ -11,6 +11,10 @@ export interface Companion {
   sale_price?: number
   stats: Record<string, number>
 }
+export interface TrainedCompanion extends Companion {
+  level: number
+  evolutions: { id: number; level: number; ready: boolean }[]
+}
 export type Condition = 'poison' | 'burn' | 'paralysis'
 export interface Move {
   effect?: Condition | 'drain'
@@ -60,6 +64,7 @@ export interface BattleEvent {
 export interface Battle {
   id: string
   gym_id: number
+  level_ups?: { id: number; level: number }[]
   revision: number
   status: 'active' | 'won' | 'lost' | 'surrendered'
   turn: number
@@ -83,7 +88,7 @@ export interface Trainer {
   username: string
   credits: number
   team: number[]
-  collection: Companion[]
+  collection: TrainedCompanion[]
   medals: number[]
   csrf_token: string
   battle_id: string | null

@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-vue-next'
+import EvolutionDesk from './EvolutionDesk.vue'
 import MoveEffect from './MoveEffect.vue'
 import BattleSprite from './BattleSprite.vue'
 import TrainerPortrait from './TrainerPortrait.vue'
@@ -193,6 +194,15 @@ const name = (pokemon: { name: string; names: Record<string, string> }) =>
 const gym = computed(() => game.gyms.find((g) => g.id === displayed.value?.gym_id))
 const player = computed(() => displayed.value?.player[displayed.value.player_active])
 const opponent = computed(() => displayed.value?.opponent[displayed.value.opponent_active])
+const trainingSummary = computed(() => {
+  const battle = displayed.value
+  return battle?.level_ups
+    ?.map((up) => {
+      const member = battle.player.find((p) => p.id === up.id)
+      return member && name(member) + ' · ' + t('adventure.level', { level: up.level })
+    })
+    .join(', ')
+})
 const dirty = computed(
   () => JSON.stringify(draft.value) !== JSON.stringify(game.trainer?.team ?? []),
 )
@@ -900,6 +910,10 @@ function health(pokemon: Fighter) {
                   : t('adventure.noReward')
               }}
             </p>
+            <p v-if="displayed.level_ups?.length">
+              {{ t('adventure.levelUp') }}
+              {{ trainingSummary }}
+            </p>
             <p>{{ t('adventure.recovered') }}</p>
             <button class="button primary" :disabled="blocked" @click="backToGyms">
               {{ t('adventure.backToGyms') }}
@@ -997,7 +1011,10 @@ function health(pokemon: Fighter) {
                   </div>
                   <template v-if="member">
                     <strong>{{ name(member) }}</strong>
-                    <span v-if="i === 0" class="slot-lead">{{ t('adventure.lead') }}</span>
+                    <span class="slot-lead"
+                      >{{ i === 0 ? t('adventure.lead') + ' · ' : ''
+                      }}{{ t('adventure.level', { level: member.level }) }}</span
+                    >
                     <div class="slot-order-controls">
                       <button
                         :disabled="i === 0 || game.active || blocked"
@@ -1034,8 +1051,14 @@ function health(pokemon: Fighter) {
                   :disabled="!dirty || game.active || blocked"
                   @click="saveTeam"
                 >
-                  {{ t('adventure.saveTeam') }}</button
-                ><span v-if="saved" role="status">{{ t('adventure.teamSaved') }}</span>
+                  {{ t('adventure.saveTeam') }}
+                </button>
+                <EvolutionDesk
+                  :disabled="dirty || game.active || blocked"
+                  :error-text="errorText"
+                  @evolved="saved = false"
+                />
+                <span v-if="saved" role="status">{{ t('adventure.teamSaved') }}</span>
               </div>
             </div>
           </div>

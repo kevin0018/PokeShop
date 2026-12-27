@@ -168,6 +168,19 @@ SHOP_IDS = [
     149,
 ]
 
+MAX_LEVEL = 56
+# Minimum level and direct evolutions available in the playable catalog.
+EVOLUTIONS = {
+    1: (51, (2,)),
+    2: (53, (3,)),
+    4: (51, (5,)),
+    5: (53, (6,)),
+    7: (51, (8,)),
+    8: (53, (9,)),
+    25: (52, (26,)),
+    133: (52, (134, 135, 136)),
+}
+
 GYMS = [
     {
         "id": 1,

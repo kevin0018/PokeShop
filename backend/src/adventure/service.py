@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from .battle import fighter, resolve_turn
-from .content import GYMS, SHOP_IDS, credit_price
+from .content import EVOLUTIONS, GYMS, MAX_LEVEL, SHOP_IDS, credit_price
 from .security import (
     SESSION_SECONDS,
     csrf_token,
@@ -173,27 +173,41 @@ def shop_item(pokemon):
     }
 
 
+async def collection_rows(conn, trainer_id):
+    rows = (
+        await conn.execute(
+            text(
+                """
+            SELECT pokemon_id,price,level FROM trainer_collection
+            WHERE trainer_id=:id ORDER BY purchased_at,pokemon_id
+        """
+            ),
+            {"id": trainer_id},
+        )
+    ).mappings()
+    return {row["pokemon_id"]: row for row in rows}
+
+
+def companion(pokemon, owned):
+    row = owned[pokemon["id"]]
+    minimum, targets = EVOLUTIONS.get(pokemon["id"], (None, ()))
+    return dict(
+        shop_item(pokemon),
+        sale_price=row["price"] // 2,
+        level=row["level"],
+        evolutions=[
+            {
+                "id": target,
+                "level": minimum,
+                "ready": row["level"] >= minimum and target not in owned,
+            }
+            for target in targets
+        ],
+    )
+
+
 async def profile(conn, trainer, token):
-    paid = dict(
-        (
-            await conn.execute(
-                text(
-                    "SELECT pokemon_id,price FROM trainer_collection WHERE trainer_id=:id"
-                ),
-                {"id": trainer["id"]},
-            )
-        ).all()
-    )
-    ids = list(
-        (
-            await conn.execute(
-                text(
-                    "SELECT pokemon_id FROM trainer_collection WHERE trainer_id=:id ORDER BY purchased_at,pokemon_id"
-                ),
-                {"id": trainer["id"]},
-            )
-        ).scalars()
-    )
+    owned = await collection_rows(conn, trainer["id"])
     medals = list(
         (
             await conn.execute(
@@ -217,8 +231,7 @@ async def profile(conn, trainer, token):
         "credits": trainer["credits"],
         "team": trainer["team"],
         "collection": [
-            dict(shop_item(p), sale_price=paid[p["id"]] // 2)
-            for p in await pokemon_data(conn, ids)
+            companion(p, owned) for p in await pokemon_data(conn, list(owned))
         ],
         "medals": medals,
         "csrf_token": csrf_token(token),
@@ -375,6 +388,38 @@ async def sell(conn, trainer, pokemon_id, request_id):
     )
 
 
+async def evolve(conn, trainer, source, target):
+    await require_idle(conn, trainer["id"])
+    owned = await collection_rows(conn, trainer["id"])
+    if source not in owned:
+        fail("pokemonNotOwned", 404)
+    minimum, targets = EVOLUTIONS.get(source, (None, ()))
+    if target not in targets or owned[source]["level"] < minimum:
+        fail("invalidEvolution", 422)
+    if target in owned:
+        fail("alreadyOwned")
+    if not await pokemon_data(conn, [target]):
+        fail("catalogNotReady", 503)
+
+    # Replace the species in place. Training, purchase date and refund basis survive.
+    await conn.execute(
+        text(
+            """
+            UPDATE trainer_collection SET pokemon_id=:target
+            WHERE trainer_id=:id AND pokemon_id=:source
+        """
+        ),
+        {"id": trainer["id"], "target": target, "source": source},
+    )
+    if source in trainer["team"]:
+        team = [target if i == source else i for i in trainer["team"]]
+        await conn.execute(
+            text("UPDATE trainers SET team=CAST(:team AS jsonb) WHERE id=:id"),
+            {"id": trainer["id"], "team": json.dumps(team)},
+        )
+    return {"ok": True}
+
+
 def battle_response(row):
     state = row["state"]
     return {
@@ -406,6 +451,9 @@ async def start_battle(conn, trainer, gym_id):
     if not set(range(1, gym_id)) <= medals:
         fail("gymLocked", 403)
     gym = GYMS[gym_id - 1]
+    owned = await collection_rows(conn, trainer["id"])
+    if not set(trainer["team"]) <= owned.keys():
+        fail("invalidTeam", 422)
     players = await pokemon_data(conn, trainer["team"])
     opponents = await pokemon_data(conn, gym["pokemon"])
     if not players:
@@ -415,7 +463,7 @@ async def start_battle(conn, trainer, gym_id):
     state = {
         "status": "active",
         "turn": 1,
-        "player": [fighter(p) for p in players],
+        "player": [fighter(p, owned[p["id"]]["level"]) for p in players],
         "opponent": [fighter(p, gym["level"]) for p in opponents],
         "player_active": 0,
         "opponent_active": 0,
@@ -468,6 +516,27 @@ async def turn(conn, trainer, battle_id, revision, action):
     except ValueError as error:
         fail(str(error), 422)
     if state["status"] == "won":
+        # A revision can finish only once. Train the snapshot roster, never later purchases.
+        trained = await conn.execute(
+            text(
+                """
+                UPDATE trainer_collection SET level=level+1
+                WHERE trainer_id=:id AND pokemon_id=ANY(:ids) AND level < :cap
+                RETURNING pokemon_id,level
+            """
+            ),
+            {
+                "id": trainer["id"],
+                "ids": [p["id"] for p in state["player"]],
+                "cap": MAX_LEVEL,
+            },
+        )
+        levels = dict(trained.all())
+        state["level_ups"] = [
+            {"id": p["id"], "level": levels[p["id"]]}
+            for p in state["player"]
+            if p["id"] in levels
+        ]
         reward = GYMS[row["gym_id"] - 1]["reward"]
         awarded = await conn.scalar(
             text(

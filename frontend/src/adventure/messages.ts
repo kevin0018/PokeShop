@@ -24,11 +24,22 @@ export const adventureEn = {
   credits: '{amount} credits',
   medals: '{count} / 6 badges',
   teamTab: 'My team',
+  levelUp: 'Level up!',
+  evolutions: 'Evolutions',
+  ready: 'Ready to evolve',
+  evolve: 'Evolve {source} into {target}',
+  evolutionHelp:
+    'Win gym battles or rematches to train your team. Save team changes before evolving.',
+  evolutionWarning:
+    'This permanently replaces {source} with {target} in your collection and team. Its level and sale value stay the same.',
+  confirmEvolution: 'Confirm evolution',
+  evolved: '{source} evolved into {target}!',
+  closeEvolutions: 'Close evolutions',
   gymsTab: 'Gyms',
   teamTitle: 'Who is coming with you?',
   pokemonCenter: 'Pokémon Center',
   teamHelp:
-    'Choose up to six Pokémon. The first slot leads the battle. Your team fights at level 50.',
+    'Choose up to six Pokémon. The first slot leads the battle. Each victory raises your team by one level, from 50 to 56.',
   slot: 'Slot {number}',
   lead: 'Lead',
   orderHelpTitle: 'Reorder your team',
@@ -147,6 +158,7 @@ export const adventureEn = {
   rules:
     'Types, speed, physical/special damage, priority, accuracy and PP matter. Poison takes 1/8 of max HP per turn. Burn takes 1/16 and halves physical damage dealt. Paralysis halves speed and prevents 25% of attacks. Only one condition applies at a time. Switching pauses damage. Mega Drain restores half the damage dealt. Switching spends a turn. Defeat costs no credits.',
   errors: {
+    invalidEvolution: 'Check the required level and choose an available evolution.',
     invalidCart: 'Check your cart. Each available Pokémon can be bought once.',
     invalidTransaction: 'This confirmation belongs to another operation. Refresh and try again.',
     pokemonNotOwned: 'This Pokémon is not in your collection.',
@@ -211,11 +223,22 @@ export const adventureEs = {
   credits: '{amount} créditos',
   medals: '{count} / 6 medallas',
   teamTab: 'Mi equipo',
+  levelUp: '¡Subida de nivel!',
+  evolutions: 'Evoluciones',
+  ready: 'Puede evolucionar',
+  evolve: 'Evolucionar de {source} a {target}',
+  evolutionHelp:
+    'Gana combates o revanchas para entrenar al equipo. Guarda los cambios del equipo antes de evolucionar.',
+  evolutionWarning:
+    '{target} sustituirá a {source} en tu colección y equipo para siempre. Conservará su nivel y valor de venta.',
+  confirmEvolution: 'Confirmar evolución',
+  evolved: '¡{source} ha evolucionado a {target}!',
+  closeEvolutions: 'Cerrar evoluciones',
   gymsTab: 'Gimnasios',
   teamTitle: '¿Quién viene contigo?',
   pokemonCenter: 'Centro Pokémon',
   teamHelp:
-    'Elige hasta seis Pokémon. La primera plaza inicia el combate. Tu equipo lucha a nivel 50.',
+    'Elige hasta seis Pokémon. La primera plaza inicia el combate. Cada victoria sube un nivel a todo el equipo, del 50 al 56.',
   slot: 'Plaza {number}',
   lead: 'Inicial',
   orderHelpTitle: 'Cambiar el orden',
@@ -329,6 +352,7 @@ export const adventureEs = {
   rules:
     'Importan los tipos, velocidad, daño físico/especial, prioridad, precisión y PP. El veneno resta 1/8 de los PS máximos por turno. La quemadura resta 1/16 y reduce a la mitad el daño físico causado. La parálisis reduce la velocidad a la mitad e impide atacar un 25 % de las veces. Solo se aplica un estado a la vez. En reserva se pausa el daño. Megaagotar recupera la mitad del daño causado. Cambiar consume un turno. Perder no cuesta créditos.',
   errors: {
+    invalidEvolution: 'Comprueba el nivel necesario y elige una evolución disponible.',
     invalidCart: 'Revisa el carrito. Solo puedes comprar un ejemplar de cada Pokémon disponible.',
     invalidTransaction:
       'Esta confirmación corresponde a otra operación. Recarga y vuelve a intentarlo.',
