@@ -6,6 +6,7 @@ import {
   Award,
   Crown,
   Monitor,
+  Save,
   ChevronsUp,
   Undo2,
   Check,
@@ -90,19 +91,21 @@ function cancelSale() {
 }
 let saleRequest = ''
 async function askSale(member: Companion) {
+  if (centerBusy.value || pendingSale.value || pendingDeposit.value) return
   pendingSale.value = member
   saleRequest = crypto.randomUUID()
   await nextTick()
-  saleDialog.value?.showModal()
+  if (pendingSale.value) saleDialog.value?.showModal()
 }
 async function confirmSale() {
+  if (!pendingSale.value || centerBusy.value) return
   const result = await game.mutate('/sales', 'POST', {
-    pokemon_id: pendingSale.value?.id,
+    pokemon_id: pendingSale.value.id,
     request_id: saleRequest,
   })
-  if (result) {
-    saleDialog.value?.close()
-    pendingSale.value = null
+  if (result || !game.trainer?.collection.some((member) => member.id === pendingSale.value?.id)) {
+    cancelSale()
+    pcDialog.value?.querySelector<HTMLElement>('.pc-box-tabs [aria-pressed="true"]')?.focus()
   }
 }
 const mode = ref<'login' | 'register'>('login')
@@ -132,6 +135,7 @@ watch(
 )
 const draft = ref<number[]>([])
 const saved = ref(false)
+const saving = ref(false)
 const arenaOpen = ref(false)
 const entering = ref(false)
 const revealing = ref(false)
@@ -145,6 +149,8 @@ watch(
   { immediate: true },
 )
 const pcDialog = ref<HTMLDialogElement>()
+const depositDialog = ref<HTMLDialogElement>()
+const pendingDeposit = ref<Companion | null>(null)
 const evolutions = ref<InstanceType<typeof EvolutionDesk>>()
 const box = ref(0)
 const boxCount = computed(() => Math.max(2, Math.ceil((game.trainer?.collection.length ?? 0) / 30)))
@@ -154,17 +160,12 @@ const boxSlots = computed(() =>
 watch(boxCount, (count) => {
   box.value = Math.min(box.value, count - 1)
 })
-watch(
-  () => route.fullPath,
-  () => pcDialog.value?.close(),
-)
-watch(
-  () => game.trainer?.username,
-  () => {
-    pcDialog.value?.close()
-    box.value = 0
-  },
-)
+watch([() => route.fullPath, () => game.trainer?.username], () => {
+  cancelDeposit()
+  cancelSale()
+  pcDialog.value?.close()
+  box.value = 0
+})
 const historyDialog = ref<HTMLDialogElement>()
 const history = computed(() => [...(displayed.value?.history ?? [])].reverse())
 watch(
@@ -237,9 +238,27 @@ const slots = computed(() =>
 const nextGym = computed(() => game.gyms[game.trainer?.medals.length ?? 0])
 
 watch(
-  () => game.trainer?.team,
-  (team) => {
-    draft.value = [...(team ?? [])]
+  () => game.trainer,
+  (trainer, previous) => {
+    saved.value = false
+    if (pendingDeposit.value) cancelDeposit()
+    // A failed save also refreshes the session. Keep edits if the server still
+    // has the same roster, accounting for a sale made with unsaved edits.
+    if (
+      trainer &&
+      previous &&
+      trainer.username === previous.username &&
+      trainer.battle_id === previous.battle_id &&
+      JSON.stringify(draft.value) !== JSON.stringify(previous.team)
+    ) {
+      const owned = new Set(trainer.collection.map((member) => member.id))
+      const remaining = previous.team.filter((id) => owned.has(id))
+      if (JSON.stringify(remaining) === JSON.stringify(trainer.team)) {
+        draft.value = draft.value.filter((id) => owned.has(id))
+        return
+      }
+    }
+    draft.value = [...(trainer?.team ?? [])]
   },
   { immediate: true },
 )
@@ -304,10 +323,42 @@ async function authenticate() {
   reception.value?.focus()
 }
 
-function toggle(id: number) {
+async function toggle(id: number) {
+  if (centerBusy.value || pendingDeposit.value || pendingSale.value) return
+  if (draft.value.includes(id)) {
+    const member = game.trainer?.collection.find((item) => item.id === id)
+    if (!member) return
+    pendingDeposit.value = member
+    await nextTick()
+    if (pendingDeposit.value) depositDialog.value?.showModal()
+  } else if (draft.value.length < 6) {
+    draft.value.push(id)
+    saved.value = false
+  }
+}
+function cancelDeposit() {
+  depositDialog.value?.close()
+  pendingDeposit.value = null
+}
+async function confirmDeposit() {
+  const member = pendingDeposit.value
+  cancelDeposit()
+  if (!member || centerBusy.value) return
+  const index = draft.value.indexOf(member.id)
+  if (index < 0) return
+  draft.value.splice(index, 1)
   saved.value = false
-  if (draft.value.includes(id)) draft.value = draft.value.filter((value) => value !== id)
-  else if (draft.value.length < 6) draft.value.push(id)
+  await nextTick()
+  if (pcDialog.value?.open) {
+    const pc = pcDialog.value
+    const cell = pc.querySelector<HTMLElement>(`[data-box-member="${member.id}"]`)
+    const target = cell ?? pc.querySelector<HTMLElement>('.pc-save')
+    target?.focus()
+  } else {
+    const slot = teamSlots.value?.querySelectorAll<HTMLElement>('.team-slot')[index]
+    const target = slot?.querySelector<HTMLElement>('.empty-slot-access') ?? slot
+    target?.focus()
+  }
 }
 
 const pcDrag = ref<{ id: number; fromParty: boolean } | null>(null)
@@ -394,7 +445,15 @@ function discardOrder() {
 }
 
 async function saveTeam() {
-  saved.value = !!(await game.mutate('/team', 'PUT', { ids: draft.value }))
+  if (!dirty.value || !game.trainer || game.active || blocked.value || saving.value) return
+  saving.value = true
+  saved.value = false
+  try {
+    const result = await game.mutate('/team', 'PUT', { ids: [...draft.value] })
+    saved.value = !!result && !dirty.value
+  } finally {
+    saving.value = false
+  }
 }
 
 async function challenge(gymId: number) {
@@ -908,6 +967,7 @@ async function play(action: BattleAction) {
                     </button>
                     <button
                       class="slot-remove"
+                      aria-haspopup="dialog"
                       :disabled="centerBusy"
                       :title="t('adventure.removeFromTeam', { name: name(member) })"
                       :aria-label="t('adventure.removeFromTeam', { name: name(member) })"
@@ -1220,7 +1280,9 @@ async function play(action: BattleAction) {
         </p>
         <div class="storage-workspace">
           <section class="storage-party" :aria-label="t('adventure.teamTab')">
-            <h3>{{ t('adventure.teamTab') }}</h3>
+            <h3>
+              {{ t('adventure.teamTab') }} <span>{{ draft.length }}/6</span>
+            </h3>
             <div class="storage-party-slots">
               <div
                 v-for="(member, index) in slots"
@@ -1233,18 +1295,20 @@ async function play(action: BattleAction) {
                 <button
                   v-if="member"
                   :aria-label="t('adventure.removeFromTeam', { name: name(member) })"
-                  :title="name(member)"
+                  aria-haspopup="dialog"
+                  :title="t('adventure.removeFromTeam', { name: name(member) })"
                   :disabled="game.active || blocked"
                   draggable="true"
                   @dragstart="startPcDrag($event, member.id, true)"
                   @dragend="pcDrag = null"
                   @click="toggle(member.id)"
                 >
-                  <img
-                    :src="`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${member.id}.png`"
-                    draggable="false"
-                    alt=""
-                  /><span>{{ name(member) }}</span>
+                  <BattleSprite
+                    :id="member.id"
+                    :name="name(member)"
+                    :src="member.image_url"
+                    aria-hidden="true"
+                  /><span class="pc-member-name">{{ name(member) }}</span>
                 </button>
                 <span v-else aria-hidden="true">—</span>
               </div>
@@ -1266,7 +1330,17 @@ async function play(action: BattleAction) {
                 <template v-if="member">
                   <button
                     :aria-pressed="draft.includes(member.id)"
-                    :title="name(member)"
+                    :data-box-member="member.id"
+                    :aria-haspopup="draft.includes(member.id) ? 'dialog' : undefined"
+                    :aria-description="
+                      draft.includes(member.id) ? t('adventure.deposit') : undefined
+                    "
+                    :title="
+                      t(
+                        draft.includes(member.id) ? 'adventure.removeFromTeam' : 'adventure.select',
+                        { name: name(member) },
+                      )
+                    "
                     draggable="true"
                     @dragstart="startPcDrag($event, member.id, false)"
                     @dragend="pcDrag = null"
@@ -1276,14 +1350,17 @@ async function play(action: BattleAction) {
                     "
                     @click="toggle(member.id)"
                   >
-                    <img
-                      :src="`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${member.id}.png`"
-                      draggable="false"
-                      alt=""
+                    <BattleSprite
+                      :id="member.id"
+                      :name="name(member)"
+                      :src="member.image_url"
+                      aria-hidden="true"
                     />
                   </button>
                   <button
                     class="collection-sell"
+                    aria-haspopup="dialog"
+                    :title="t('adventure.sell', { name: name(member) })"
                     :aria-label="t('adventure.sell', { name: name(member) })"
                     :disabled="game.active || blocked"
                     @click="askSale(member)"
@@ -1296,46 +1373,73 @@ async function play(action: BattleAction) {
             </div>
           </div>
         </div>
-        <p class="pc-selection-count" role="status">
-          {{ t('adventure.selectedTeam', { count: draft.length }) }}
-        </p>
-        <p v-if="draft.length === 6" class="team-note">{{ t('adventure.teamFull') }}</p>
-        <p class="team-note">{{ t('adventure.salePolicy') }}</p>
-        <p v-if="game.error" role="alert">{{ errorText }}</p>
-        <button
-          class="button primary"
-          :disabled="!dirty || game.active || blocked"
-          @click="saveTeam"
-        >
-          {{ t('adventure.saveTeam') }}
-        </button>
-        <span v-if="saved" role="status">{{ t('adventure.teamSaved') }}</span>
-        <button class="button secondary" @click="pcDialog?.close()">
-          {{ t('adventure.backToTeam') }}
+        <footer class="pc-footer">
+          <p v-if="game.error" role="alert">{{ errorText }}</p>
+          <span class="pc-status" role="status" :class="{ saved }">
+            <template v-if="saving">{{ t('adventure.teamSaving') }}</template>
+            <template v-else-if="saved"
+              ><Check :size="17" aria-hidden="true" />{{ t('adventure.teamSaved') }}</template
+            >
+            <template v-else-if="dirty">{{ t('adventure.teamChanged') }}</template>
+            <template v-else-if="draft.length === 6">{{ t('adventure.teamFull') }}</template>
+          </span>
+          <button
+            class="pc-save"
+            :aria-disabled="!dirty || game.active || blocked || saving"
+            @click="saveTeam"
+          >
+            <Save :size="17" aria-hidden="true" />
+            {{ t('adventure.saveTeam') }}
+          </button>
+          <button @click="pcDialog?.close()">
+            {{ t('adventure.backToTeam') }}
+          </button>
+        </footer>
+      </div>
+    </template>
+  </dialog>
+  <dialog
+    ref="depositDialog"
+    class="sale-dialog pc-confirm"
+    aria-labelledby="deposit-title"
+    aria-describedby="deposit-note"
+    @cancel="pendingDeposit = null"
+  >
+    <template v-if="pendingDeposit">
+      <h2 id="deposit-title">{{ t('adventure.depositTitle', { name: name(pendingDeposit) }) }}</h2>
+      <p id="deposit-note">{{ t('adventure.depositNote') }}</p>
+      <div class="pc-confirm-actions">
+        <button autofocus @click="cancelDeposit">{{ t('adventure.cancelSale') }}</button>
+        <button class="pc-save" :disabled="centerBusy" @click="confirmDeposit">
+          {{ t('adventure.deposit') }}
         </button>
       </div>
     </template>
   </dialog>
   <dialog
     ref="saleDialog"
-    class="sale-dialog"
+    class="sale-dialog pc-confirm"
     aria-labelledby="sale-title"
-    @cancel="pendingSale = null"
+    aria-describedby="sale-note sale-policy"
+    @cancel="blocked ? $event.preventDefault() : cancelSale()"
   >
     <template v-if="pendingSale">
       <h2 id="sale-title">{{ t('adventure.saleTitle') }}</h2>
-      <p>
+      <p id="sale-note">
         {{
           t('adventure.saleHelp', { name: name(pendingSale), amount: pendingSale.sale_price ?? 0 })
         }}
       </p>
+      <p id="sale-policy">{{ t('adventure.salePolicy') }}</p>
       <p v-if="game.error" role="alert">{{ errorText }}</p>
-      <button class="button primary" :disabled="blocked" @click="confirmSale">
-        {{ t('adventure.confirmSale') }}
-      </button>
-      <button class="button secondary" :disabled="blocked" @click="cancelSale">
-        {{ t('adventure.cancelSale') }}
-      </button>
+      <div class="pc-confirm-actions">
+        <button autofocus :disabled="blocked" @click="cancelSale">
+          {{ t('adventure.cancelSale') }}
+        </button>
+        <button class="pc-sell" :disabled="blocked" @click="confirmSale">
+          {{ t('adventure.confirmSale') }}
+        </button>
+      </div>
     </template>
   </dialog>
 </template>
