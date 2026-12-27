@@ -458,6 +458,38 @@ def battle_response(row):
     }
 
 
+async def player_roster(conn, trainer):
+    """Prepare a fresh lineup in saved order at each companion's trained level."""
+    ids = trainer["team"]
+    if not ids:
+        return []
+    owned = await collection_rows(conn, trainer["id"])
+    if not set(ids) <= owned.keys():
+        fail("invalidTeam", 422)
+    players = await pokemon_data(conn, ids)
+    if len(players) != len(ids):
+        fail("catalogNotReady", 503)
+    return [fighter(p, owned[p["id"]]["level"]) for p in players]
+
+
+async def recovery(conn, trainer):
+    await require_idle(conn, trainer["id"])
+    players = await player_roster(conn, trainer)
+    return {
+        "items": [
+            {
+                "id": player["id"],
+                "hp": player["hp"],
+                "max_hp": player["max_hp"],
+                "pp": sum(move["pp"] for move in player["moves"]),
+                "max_pp": sum(move["max_pp"] for move in player["moves"]),
+                "condition": player["condition"],
+            }
+            for player in players
+        ]
+    }
+
+
 async def start_battle(conn, trainer, gym_id):
     await require_idle(conn, trainer["id"])
     if gym_id not in range(1, 7):
@@ -473,19 +505,16 @@ async def start_battle(conn, trainer, gym_id):
     if not set(range(1, gym_id)) <= medals:
         fail("gymLocked", 403)
     gym = GYMS[gym_id - 1]
-    owned = await collection_rows(conn, trainer["id"])
-    if not set(trainer["team"]) <= owned.keys():
-        fail("invalidTeam", 422)
-    players = await pokemon_data(conn, trainer["team"])
-    opponents = await pokemon_data(conn, gym["pokemon"])
+    players = await player_roster(conn, trainer)
     if not players:
         fail("emptyTeam", 422)
-    if len(players) != len(trainer["team"]) or len(opponents) != len(gym["pokemon"]):
+    opponents = await pokemon_data(conn, gym["pokemon"])
+    if len(opponents) != len(gym["pokemon"]):
         fail("catalogNotReady", 503)
     state = {
         "status": "active",
         "turn": 1,
-        "player": [fighter(p, owned[p["id"]]["level"]) for p in players],
+        "player": players,
         "opponent": [fighter(p, gym["level"]) for p in opponents],
         "player_active": 0,
         "opponent_active": 0,

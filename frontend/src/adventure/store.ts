@@ -16,6 +16,14 @@ export interface TrainedCompanion extends Companion {
   evolutions: { id: number; level: number; ready: boolean; cost: number }[]
 }
 export type Condition = 'poison' | 'burn' | 'paralysis'
+export interface Recovery {
+  id: number
+  hp: number
+  max_hp: number
+  pp: number
+  max_pp: number
+  condition: Condition | null
+}
 export interface Move {
   effect?: Condition | 'drain'
   chance?: number
@@ -164,6 +172,10 @@ export const useAdventureStore = defineStore('adventure', () => {
     }
   }
 
+  function recovery() {
+    return request<{ items: Recovery[] }>('/recovery')
+  }
+
   function archive(before?: string) {
     return request<{ items: BattleSummary[]; more: boolean }>(
       before ? `/battles?before=${encodeURIComponent(before)}` : '/battles',
@@ -238,6 +250,7 @@ export const useAdventureStore = defineStore('adventure', () => {
     load,
     refresh,
     mutate,
+    recovery,
     archive,
     replay,
   }

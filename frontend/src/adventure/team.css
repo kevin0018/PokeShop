@@ -52,7 +52,8 @@
   flex: none;
 }
 
-.pokemon-center {
+.pokemon-center,
+.center-hub {
   --center-mint: #72b8b2;
   --center-red: #d56c7d;
 }
@@ -361,19 +362,8 @@
   display: grid;
   gap: 16px;
 }
-.team-side .lobby {
-  border-radius: 12px;
-}
-.team-side .lobby header {
-  padding: 10px 16px;
-}
-.team-side .lobby header h2 {
-  font: 900 1.65rem/1.05 var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0;
-}
 .badge-case {
-  padding: 16px 16px 0;
+  padding: 16px;
   border-block: 1px solid var(--line);
 }
 .badge-case h2 {
@@ -396,15 +386,6 @@
   filter: grayscale(1);
   opacity: 0.28;
 }
-.badge-case button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 44px;
-  color: var(--purple);
-  font-size: 13px;
-  font-weight: 650;
-}
 .team-order-help {
   color: var(--muted-strong);
   font-size: 13px;
@@ -425,9 +406,6 @@
   .team-side {
     grid-template-columns: 1fr 1fr;
     align-items: start;
-  }
-  .team-side .lobby {
-    grid-row: span 2;
   }
   .team-order-help {
     align-self: start;
@@ -453,8 +431,8 @@
     justify-content: space-between;
   }
   .trainer-navigation .adventure-tabs :is(a, button) {
-    padding: 6px;
-    font-size: 13px;
+    padding: 3px;
+    font-size: 12px;
   }
   .team-heading {
     margin: 16px 0;

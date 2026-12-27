@@ -34,7 +34,7 @@ test('the team editor previews a leader, undo and evolution without changing the
           username: 'trainer_demo',
           team: [1, 4, 7],
           medals: [],
-          credits: 100,
+          credits: 40,
           battle_id: null,
           collection: shop
             .filter((item) => [1, 4, 7].includes(item.id))
@@ -42,7 +42,7 @@ test('the team editor previews a leader, undo and evolution without changing the
               ...item,
               level: 51,
               sale_price: 150,
-              evolutions: item.id === 1 ? [{ id: 2, level: 51, ready: true }] : [],
+              evolutions: item.id === 1 ? [{ id: 2, level: 51, ready: true, cost: 50 }] : [],
             })),
         },
       })
@@ -50,6 +50,22 @@ test('the team editor previews a leader, undo and evolution without changing the
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/aventura')
+  const center = page.locator('.center-hub')
+  await expect(center.getByRole('heading', { name: 'Centro Pokémon' })).toBeVisible()
+  await expect(page.locator('.team-slot')).toHaveCount(0)
+  for (const width of [1340, 900, 375, 320]) {
+    await page.setViewportSize({ width, height: 820 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const top = (await center.locator('.lobby').boundingBox())!.y
+    for (const label of await center.locator('.lobby-map button span').all())
+      expect((await label.boundingBox())!.y).toBeGreaterThan(top + 3)
+  }
+  await center.getByRole('button', { name: 'Abrir PC' }).click()
+  await expect(page.getByRole('dialog', { name: 'Tu colección' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(center.getByRole('button', { name: 'Abrir PC' })).toBeFocused()
+  await center.getByRole('button', { name: 'Mi equipo' }).click()
+  await expect(page).toHaveURL(/tab=team/)
   const slots = page.locator('.team-slot')
   await expect(slots).toHaveCount(6)
   await expect(slots.first()).toContainText('Líder')
@@ -80,6 +96,8 @@ test('the team editor previews a leader, undo and evolution without changing the
   await page.getByRole('button', { name: 'Ver evolución de Bulbasaur' }).click()
   const modal = page.getByRole('dialog', { name: 'Evoluciones' })
   await expect(modal).toContainText('Ivysaur')
+  await expect(modal).toContainText('Te faltan 10 créditos')
+  await expect(modal.getByRole('button', { name: 'Confirmar evolución' })).toBeDisabled()
   await expect(modal.locator('.fighter-pixels')).toHaveCount(2)
   await modal.getByRole('button', { name: 'Cancelar' }).click()
   await expect(modal).toBeHidden()

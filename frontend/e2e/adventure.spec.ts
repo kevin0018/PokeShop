@@ -64,11 +64,14 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
     .getByLabel('Código de invitación', { exact: true })
     .fill(process.env.PLAYWRIGHT_ADVENTURE_CODE!)
   await page.getByRole('button', { name: 'Crear entrenador', exact: true }).last().click()
+  await expect(page.getByRole('heading', { name: 'Centro Pokémon' })).toBeVisible()
+  await expect(page.locator('.team-slot')).toHaveCount(0)
+  await expect(page.locator('.care-access')).toBeDisabled()
   await expect(page.locator('.trainer-strip')).not.toContainText('créditos')
   await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click()
   await expect(page.getByRole('menu')).toContainText('1000 créditos')
   await page.keyboard.press('Escape')
-  await page.locator('.adventure-tabs').getByRole('link', { name: 'Catálogo' }).click()
+  await page.locator('.center-actions').getByRole('link', { name: 'Catálogo' }).click()
   await expect(page).toHaveURL(/\/catalogo/)
   await expect(page.locator('.catalog-trainer')).toContainText('1000 créditos')
   await expect(page.locator('.results-bar')).toContainText('26 Pokémon')
@@ -137,8 +140,9 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.addStyleTag({ content: '#vue-devtools__anchor { display: none !important; }' })
   await page.screenshot({ path: testInfo.outputPath('catalog-trainer.png'), fullPage: true })
   await page.getByRole('link', { name: 'Mi equipo', exact: true }).click()
-  await expect(page.locator('.center-station .pc-access')).toBeVisible()
-  await page.getByRole('button', { name: 'Abrir PC', exact: true }).click()
+  await expect(page).toHaveURL(/tab=team/)
+  await expect(page.locator('.center-hub')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Gestionar colección', exact: true }).click()
   await expect(page.locator('.pc-box-grid > div')).toHaveCount(30)
   await page.getByRole('button', { name: 'Caja 2', exact: true }).click()
   await expect(page.locator('.pc-empty-slot')).toHaveCount(30)
@@ -155,7 +159,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.setViewportSize({ width: 375, height: 900 })
   await page.screenshot({ path: testInfo.outputPath('pc-mobile.png'), fullPage: true })
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Abrir PC', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Gestionar colección', exact: true })).toBeFocused()
   await page.getByRole('button', { name: 'Guardar equipo', exact: true }).click()
   await expect(
     page.locator('.team-save').getByText('Equipo guardado', { exact: true }),
@@ -361,7 +365,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.getByRole('button', { name: 'Entrar', exact: true }).last().click()
   await expect(page.locator('.trainer-strip')).toContainText('1 / 6 medallas')
   await page.getByRole('button', { name: 'Mi equipo', exact: true }).click()
-  await page.getByRole('button', { name: 'Abrir PC', exact: true }).click()
+  await page.getByRole('button', { name: 'Gestionar colección', exact: true }).click()
   await page.getByRole('button', { name: /Vender a Charmander/ }).click()
   await expect(page.getByRole('dialog', { name: 'Vender Pokémon', exact: true })).toContainText(
     '110 créditos',
@@ -386,15 +390,38 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click()
   await expect(page.getByRole('menu')).toContainText('570 créditos')
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Abrir PC', exact: true }).click()
+  await page.getByRole('button', { name: 'Gestionar colección', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Seleccionar a Charmander' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Centro', exact: true }).click()
+  await expect(page).toHaveURL(/\/aventura$/)
+  await page.getByRole('button', { name: 'Curación' }).click()
+  const checkup = page.getByRole('dialog', { name: 'Curación' })
+  await expect(checkup).toContainText('PS y PP completos')
+  await expect(checkup.getByRole('listitem')).toHaveCount(2)
+  await expect(checkup.getByRole('listitem').first()).toContainText('Bulbasaur')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /Evoluciones/ }).click()
   await page.getByRole('button', { name: 'Evolucionar de Bulbasaur a Ivysaur' }).click()
+  await expect(page.locator('.evolution-quote dd')).toHaveText([
+    '570 créditos',
+    '50 créditos',
+    '520 créditos',
+  ])
+  const request = page.waitForRequest('**/api/v1/adventure/evolutions')
   await page.getByRole('button', { name: 'Confirmar evolución' }).click()
+  const transaction = (await request).postDataJSON()
+  expect(transaction).toMatchObject({
+    pokemon_id: 1,
+    target_id: 2,
+    cost: 50,
+    request_id: expect.any(String),
+  })
   await expect(page.getByRole('dialog')).toContainText('Bulbasaur ha evolucionado a Ivysaur')
   await page.keyboard.press('Escape')
   await page.reload()
+  await expect(page.locator('.center-actions')).toContainText('520 créditos')
+  await page.getByRole('button', { name: 'Mi equipo', exact: true }).click()
   await expect(page.locator('.team-slot > strong')).toHaveText(['Ivysaur', 'Squirtle'])
   await expect(page.locator('.team-slot').first()).toContainText('Nivel 51')
   await page.getByRole('button', { name: /Evoluciones/ }).click()

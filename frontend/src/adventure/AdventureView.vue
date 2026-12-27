@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Award,
   Crown,
@@ -114,13 +114,19 @@ const receptionText = computed(() => {
     ? t('adventure.passwordGreeting', { name: username.value })
     : t('adventure.loginGreeting')
 })
-const tab = ref<'team' | 'gyms'>('team')
 const route = useRoute()
+const router = useRouter()
+type Station = 'center' | 'team' | 'gyms'
+const tab = computed<Station>(() =>
+  route.query.tab === 'team' || route.query.tab === 'gyms' ? route.query.tab : 'center',
+)
+function visit(station: Station) {
+  void router.push({ path: '/aventura', query: station === 'center' ? {} : { tab: station } })
+}
 watch(
-  () => route.query,
-  (query) => {
-    if (query.mode === 'login' || query.mode === 'register') setMode(query.mode)
-    if (query.tab === 'team' || query.tab === 'gyms') tab.value = query.tab
+  () => route.query.mode,
+  (mode) => {
+    if (mode === 'login' || mode === 'register') setMode(mode)
   },
   { immediate: true },
 )
@@ -253,7 +259,7 @@ onUnmounted(() => {
 
 const accessPhase = ref<'idle' | 'checking' | 'crossing'>('idle')
 const exterior = ref<HTMLElement>()
-const teamHeading = ref<HTMLElement>()
+const reception = ref<InstanceType<typeof CenterReception>>()
 const justEntered = ref(false)
 
 async function authenticate() {
@@ -283,14 +289,14 @@ async function authenticate() {
       await Promise.allSettled(scene.getAnimations().map((animation) => animation.finished))
     }
     if (!mounted) return
-    tab.value = 'team'
+    await router.replace('/aventura')
     justEntered.value = true
     arenaOpen.value = game.active
   } finally {
     accessPhase.value = 'idle'
   }
   await nextTick()
-  teamHeading.value?.focus({ preventScroll: true })
+  reception.value?.focus()
 }
 
 function toggle(id: number) {
@@ -334,7 +340,7 @@ function setMode(value: 'login' | 'register') {
 
 function backToGyms() {
   arenaOpen.value = false
-  tab.value = 'gyms'
+  visit('gyms')
 }
 
 const draggedSlot = ref<number | null>(null)
@@ -515,7 +521,7 @@ async function play(action: BattleAction) {
     :class="{ 'is-battling': arenaOpen && displayed }"
   >
     <header
-      v-if="game.trainer && accessPhase === 'idle' && tab !== 'team' && (!arenaOpen || !displayed)"
+      v-if="game.trainer && accessPhase === 'idle' && tab === 'gyms' && (!arenaOpen || !displayed)"
       class="adventure-heading"
     >
       <h1>{{ t('adventure.gymsTitle') }}</h1>
@@ -784,13 +790,31 @@ async function play(action: BattleAction) {
         <button v-if="game.active" class="button primary resume-battle" @click="arenaOpen = true">
           {{ t('adventure.resume') }}
         </button>
-        <div class="trainer-navigation">
+        <CenterReception
+          v-if="tab === 'center'"
+          ref="reception"
+          :arriving="justEntered"
+          :dirty="dirty"
+          :disabled="game.active || blocked"
+          @arrived="justEntered = false"
+          @open-pc="pcDialog?.showModal()"
+          @visit="visit"
+        >
+          <template #evolutions>
+            <EvolutionDesk
+              :disabled="dirty || game.active || blocked"
+              :error-text="errorText"
+              @evolved="saved = false"
+            />
+          </template>
+        </CenterReception>
+        <div v-else class="trainer-navigation">
           <nav class="adventure-tabs" :aria-label="t('adventure.nav')">
             <button
-              v-for="item in ['team', 'gyms'] as const"
+              v-for="item in ['center', 'team', 'gyms'] as const"
               :key="item"
               :aria-pressed="tab === item"
-              @click="tab = item"
+              @click="visit(item)"
             >
               {{ t(`adventure.${item}Tab`) }}
             </button>
@@ -809,7 +833,7 @@ async function play(action: BattleAction) {
 
         <section v-if="tab === 'team'" class="pokemon-center">
           <header class="team-heading">
-            <h1 ref="teamHeading" tabindex="-1">
+            <h1>
               {{ t('adventure.title') }} <small>{{ draft.length }} / 6</small>
             </h1>
             <div class="team-toolbar">
@@ -985,11 +1009,6 @@ async function play(action: BattleAction) {
               </div>
             </div>
             <aside class="team-side">
-              <CenterReception
-                :arriving="justEntered"
-                @arrived="justEntered = false"
-                @open-pc="pcDialog?.showModal()"
-              />
               <div class="badge-case">
                 <h2>{{ t('adventure.badges') }}</h2>
                 <ol>
@@ -1007,9 +1026,6 @@ async function play(action: BattleAction) {
                     />
                   </li>
                 </ol>
-                <button @click="tab = 'gyms'">
-                  {{ t('adventure.goGyms') }} <ArrowRight :size="17" />
-                </button>
               </div>
               <details class="team-order-help">
                 <summary>{{ t('adventure.orderHelpTitle') }}</summary>

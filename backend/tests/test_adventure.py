@@ -467,6 +467,56 @@ class AdventureAPITests(unittest.TestCase):
                 422,
             )
 
+    def test_recovery_requires_authentication_and_accepts_an_empty_team(self):
+        path = "/api/v1/adventure/recovery"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.sign_in()
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(response.json(), {"items": []})
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), self.me)
+
+    def test_recovery_previews_the_next_lineup_without_touching_battles(self):
+        self.setup_team()
+        previous = self.win_training_battle()
+        self.post("purchases", {"pokemon_id": 7})
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [7, 1]}, headers=self.headers
+        )
+        before = self.client.get("/api/v1/adventure/me").json()
+        path = "/api/v1/adventure/recovery"
+        preview = self.client.get(path).json()
+        self.assertEqual(self.client.get(path).json(), preview)
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), before)
+        self.assertEqual(
+            self.client.get(f'/api/v1/adventure/battles/{previous["id"]}').json(),
+            previous,
+        )
+
+        battle = self.post("battles", {"gym_id": 1}).json()
+        self.assertEqual([p["level"] for p in battle["player"]], [50, 51])
+        self.assertEqual([item["id"] for item in preview["items"]], [7, 1])
+        for item, player in zip(preview["items"], battle["player"], strict=True):
+            pp = sum(m["max_pp"] for m in player["moves"])
+            self.assertEqual(
+                item,
+                {
+                    "id": player["id"],
+                    "hp": player["max_hp"],
+                    "max_hp": player["max_hp"],
+                    "pp": pp,
+                    "max_pp": pp,
+                    "condition": None,
+                },
+            )
+        blocked = self.client.get(path)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()["detail"], "battleInProgress")
+        self.assertEqual(
+            self.client.get(f'/api/v1/adventure/battles/{battle["id"]}').json(), battle
+        )
+
     def test_battle_snapshot_revision_and_resume(self):
         self.setup_team()
         battle = self.post("battles", {"gym_id": 1}).json()

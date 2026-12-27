@@ -145,6 +145,14 @@ async def me(request: Request, response: Response, db=Depends(get_engine)):
         return await service.profile(conn, trainer, token_from(request))
 
 
+@router.get("/recovery")
+async def recovery(request: Request, response: Response, db=Depends(get_engine)):
+    response.headers["Cache-Control"] = "no-store"
+    async with db.begin() as conn:
+        trainer = await service.session(conn, token_from(request), lock=True)
+        return await service.recovery(conn, trainer)
+
+
 @router.post("/logout")
 async def logout(request: Request, response: Response, db=Depends(get_engine)):
     mutation(request)

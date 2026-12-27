@@ -144,7 +144,7 @@ request<typeof metadata.value>('/metadata')
       </div>
       <span v-else class="catalog-demo">{{ t('guide.demo') }}</span>
       <div class="shop-links">
-        <RouterLink v-if="game.trainer" to="/aventura"
+        <RouterLink v-if="game.trainer" to="/aventura?tab=team"
           ><UsersRound :size="17" aria-hidden="true" />{{ t('adventure.teamTab') }}</RouterLink
         >
         <RouterLink to="/carrito"
