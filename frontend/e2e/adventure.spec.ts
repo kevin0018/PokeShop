@@ -252,7 +252,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await expect(page.locator('.trainer-strip')).toBeHidden()
   await expect(page.locator('.site-header')).toBeHidden()
   await expect(page.locator('.site-footer')).toBeHidden()
-  await expect(page.locator('.adventure-rules')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Ayuda de aventura' })).toHaveCount(0)
   await expect(page.locator('.battle-arena')).toHaveAttribute('data-type', 'roca')
   await expect(page.locator('.player-sprite')).toHaveAttribute('data-view', 'back')
   await page.reload()

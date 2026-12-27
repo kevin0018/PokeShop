@@ -26,7 +26,7 @@ const message = computed(() => {
   if (failed.value) return t('adventure.careFailure')
   if (ready.value) return t('adventure.careDone') + ' ' + t('adventure.noAilments')
   if (report.value) return t('adventure.careDetails')
-  return t('adventure.welcome', { name: game.trainer.username }) + ' ' + t('adventure.careHelp')
+  return t('adventure.welcome', { name: game.trainer.username })
 })
 
 // A check belongs to one saved lineup. Ignore late replies even after an undo.
@@ -192,7 +192,6 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
 }
 .nurse-message p {
   margin-top: 6px;
-  min-height: 3em;
   font-size: 0.9375rem;
   line-height: 1.5;
   overflow-wrap: anywhere;

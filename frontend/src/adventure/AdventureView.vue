@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-vue-next'
+import AdventureHelp from './AdventureHelp.vue'
 import BattleArchive from './BattleArchive.vue'
 import BattleGauge from './BattleGauge.vue'
 import BattleOrders, { type BattleAction } from './BattleOrders.vue'
@@ -804,6 +805,7 @@ async function play(action: BattleAction) {
               {{ t(`adventure.${item}Tab`) }}
             </button>
             <RouterLink to="/catalogo">{{ t('catalog') }}</RouterLink>
+            <AdventureHelp :show-shortcut="tab === 'center'" />
           </nav>
           <div class="trainer-strip">
             <UserRound :size="16" aria-hidden="true" />
@@ -848,10 +850,7 @@ async function play(action: BattleAction) {
                   </button>
                 </div>
               </header>
-              <p v-if="!game.trainer.collection.length" class="team-start">
-                {{ t('adventure.emptyCollection') }}
-                <RouterLink to="/catalogo">{{ t('catalog') }} <ArrowRight :size="16" /></RouterLink>
-              </p>
+
               <div
                 ref="teamSlots"
                 class="team-slots"
@@ -872,6 +871,7 @@ async function play(action: BattleAction) {
                   role="group"
                   :draggable="Boolean(member) && !game.active && !blocked"
                   :tabindex="member ? 0 : undefined"
+                  :aria-keyshortcuts="member ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined"
                   :aria-label="
                     member
                       ? name(member) + ' · ' + t('adventure.slot', { number: i + 1 })
@@ -951,6 +951,7 @@ async function play(action: BattleAction) {
                       <button
                         :disabled="i === 0 || game.active || blocked"
                         :aria-label="t('adventure.moveEarlier', { name: name(member) })"
+                        :title="t('adventure.moveEarlier', { name: name(member) })"
                         @click="moveSlot(i, i - 1, $event.detail === 0)"
                       >
                         <ChevronLeft :size="19" />
@@ -972,6 +973,7 @@ async function play(action: BattleAction) {
                       <button
                         :disabled="i === draft.length - 1 || game.active || blocked"
                         :aria-label="t('adventure.moveLater', { name: name(member) })"
+                        :title="t('adventure.moveLater', { name: name(member) })"
                         @click="moveSlot(i, i + 1, $event.detail === 0)"
                       >
                         <ChevronRight :size="19" />
@@ -1020,51 +1022,43 @@ async function play(action: BattleAction) {
                 </template>
               </div>
             </div>
-            <aside class="team-side">
-              <div class="badge-case">
-                <header>
-                  <h2>{{ t('adventure.badges') }}</h2>
-                  <span>{{
-                    nextGym
-                      ? t('adventure.nextLeader', { leader: nextGym.leader })
-                      : t('adventure.practiceAvailable')
-                  }}</span>
-                </header>
-                <ol>
-                  <li
-                    v-for="g in game.gyms"
-                    :key="g.id"
-                    :class="{ earned: game.trainer.medals.includes(g.id) }"
-                  >
-                    <img
-                      :src="`/studio/badges/${g.id}.png`"
-                      :alt="
-                        t(
-                          game.trainer.medals.includes(g.id)
-                            ? 'adventure.badgeEarned'
-                            : 'adventure.badgePending',
-                          { leader: g.leader },
-                        )
-                      "
-                      :title="g.leader"
-                      width="38"
-                      height="38"
-                    />
-                  </li>
-                </ol>
-              </div>
-              <details class="team-order-help">
-                <summary>{{ t('adventure.orderHelpTitle') }}</summary>
-                <p>{{ t('adventure.leadHelp') }} {{ t('adventure.reorderHelp') }}</p>
-                <p>{{ t('adventure.teamHelp') }}</p>
-              </details>
+            <aside class="badge-case">
+              <header>
+                <h2>{{ t('adventure.badges') }}</h2>
+                <span>{{
+                  nextGym
+                    ? t('adventure.nextLeader', { leader: nextGym.leader })
+                    : t('adventure.practiceAvailable')
+                }}</span>
+              </header>
+              <ol>
+                <li
+                  v-for="g in game.gyms"
+                  :key="g.id"
+                  :class="{ earned: game.trainer.medals.includes(g.id) }"
+                >
+                  <img
+                    :src="`/studio/badges/${g.id}.png`"
+                    :alt="
+                      t(
+                        game.trainer.medals.includes(g.id)
+                          ? 'adventure.badgeEarned'
+                          : 'adventure.badgePending',
+                        { leader: g.leader },
+                      )
+                    "
+                    :title="g.leader"
+                    width="38"
+                    height="38"
+                  />
+                </li>
+              </ol>
             </aside>
           </div>
         </section>
 
         <section v-if="tab === 'gyms'" class="adventure-panel">
           <BattleArchive v-if="game.trainer.battle_id" :key="game.trainer.username" />
-          <p>{{ t('adventure.gymsHelp') }}</p>
           <p v-if="!game.trainer.team.length" class="team-note">{{ t('adventure.needsTeam') }}</p>
           <p v-else-if="dirty" class="team-note">{{ t('adventure.unsavedTeam') }}</p>
           <div class="kanto-guide">
@@ -1163,10 +1157,6 @@ async function play(action: BattleAction) {
         </section>
       </template>
     </template>
-    <details v-if="!arenaOpen || !displayed" class="adventure-rules">
-      <summary>{{ t('adventure.rulesTitle') }}</summary>
-      <p>{{ t('adventure.rules') }}</p>
-    </details>
   </section>
   <dialog
     ref="historyDialog"
@@ -1305,7 +1295,6 @@ async function play(action: BattleAction) {
             </div>
           </div>
         </div>
-        <p class="team-note">{{ t('adventure.pcHelp') }}</p>
         <p class="pc-selection-count" role="status">
           {{ t('adventure.selectedTeam', { count: draft.length }) }}
         </p>

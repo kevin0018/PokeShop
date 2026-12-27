@@ -34,6 +34,14 @@
   color: var(--purple);
   border-color: currentColor;
 }
+.trainer-navigation .adventure-tabs .help-trigger {
+  width: 44px;
+  justify-content: center;
+  color: var(--muted-strong);
+}
+.trainer-navigation .help-trigger:is(:hover, [aria-expanded='true']) {
+  color: var(--purple);
+}
 .trainer-strip {
   min-width: 0;
   font-size: 13px;
@@ -267,18 +275,6 @@
 .slot-promote:hover:enabled > span {
   background: white;
 }
-.team-start {
-  margin-bottom: 16px;
-  font-size: 14px;
-}
-.team-start a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 700;
-  gap: 5px;
-  color: var(--purple);
-}
 .slot-evolve abbr {
   display: none;
   text-decoration: none;
@@ -378,14 +374,6 @@
   border-radius: 12px;
   box-shadow: 0 4px 18px #2416301a;
 }
-.team-side {
-  display: grid;
-  gap: 12px;
-}
-.badge-case {
-  padding: 0 0 12px;
-  border-bottom: 1px solid var(--line);
-}
 .badge-case header {
   display: flex;
   align-items: center;
@@ -415,19 +403,6 @@
   filter: grayscale(1);
   opacity: 0.28;
 }
-.team-order-help {
-  color: var(--muted-strong);
-  font-size: 13px;
-  line-height: 1.55;
-}
-.team-order-help summary {
-  min-height: 44px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.team-order-help p + p {
-  margin-top: 8px;
-}
 @media (max-width: 959px) {
   .center-station {
     grid-template-columns: minmax(0, 1fr);
@@ -436,13 +411,6 @@
   }
   .center-body {
     grid-area: auto;
-  }
-  .team-side {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-  .team-order-help {
-    align-self: start;
   }
 }
 @media (max-width: 700px) {
@@ -467,9 +435,6 @@
   .trainer-navigation .adventure-tabs :is(a, button) {
     padding: 3px;
     font-size: 12px;
-  }
-  .team-side {
-    grid-template-columns: 1fr;
   }
 }
 @container roster (max-width: 590px) {

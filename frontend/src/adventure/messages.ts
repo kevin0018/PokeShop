@@ -41,12 +41,9 @@ export const adventureEn = {
   gymsTab: 'Gyms',
   teamTitle: 'Who is coming with you?',
   pokemonCenter: 'Pokémon Center',
-  teamHelp:
-    'Choose up to six Pokémon. The first slot leads the battle. Each victory raises your team by one level, from 50 to 56.',
   slot: 'Slot {number}',
   lead: 'Lead',
   makeLead: 'Make {name} the lead',
-  leadHelp: 'The leader goes first. Use the crown to choose a new lead.',
   evolveNow: 'Evolve',
   viewOptions: 'See evolutions for {name}',
   evolveShort: 'Evo.',
@@ -60,9 +57,7 @@ export const adventureEn = {
   centerTab: 'Center',
   care: 'Healing',
   nurse: 'Nurse',
-  welcome: 'Welcome, {name}!',
-  careHelp:
-    'Your team heals automatically before every battle. Use the machine to check HP and PP.',
+  welcome: 'Hi, {name}! Shall I check your team?',
   careDone: 'Ready for the next battle!',
   noAilments: 'Full HP and PP. No status conditions.',
   careFailure: 'Could not check the team. Try again.',
@@ -74,9 +69,6 @@ export const adventureEn = {
   centerPrepare: 'You have Pokémon in storage. Select your team to take on a gym.',
   nextLeader: 'Next: {leader}',
   practiceAvailable: 'Rematches available',
-  orderHelpTitle: 'Reorder your team',
-  reorderHelp:
-    'Drag Pokémon or use the arrows to change their order. Keyboard: Alt + left/right arrow.',
   moveEarlier: 'Move {name} earlier',
   moveLater: 'Move {name} later',
   select: 'Select {name}',
@@ -89,8 +81,6 @@ export const adventureEn = {
   openPc: 'Open PC',
   closePc: 'Close PC',
   boxes: 'Pokémon boxes',
-  pcHelp:
-    'Tap a Pokémon to add or remove it. Drag to place it in a team slot or return it to the box.',
   box: 'Box {number}',
   selectedTeam: '{count} / 6 in your team',
   backToTeam: 'Back to team',
@@ -117,8 +107,6 @@ export const adventureEn = {
   cancelSale: 'Cancel',
   insufficient: 'Not enough credits',
   gymsTitle: 'Gyms',
-  gymsHelp:
-    'Touch an available city to enter its gym. Win to unlock the next one. Your first victory earns credits; rematches are free practice.',
   challenge: 'Challenge {name}',
   practice: 'Practice with {name}',
   locked: 'Win the previous gym first',
@@ -209,9 +197,20 @@ export const adventureEn = {
   processing: 'Resolving turn…',
   loading: 'Preparing your adventure…',
   retry: 'Try again',
-  rulesTitle: 'A small, classic battle ruleset',
-  rules:
-    'Types, speed, physical/special damage, priority, accuracy and PP matter. Poison takes 1/8 of max HP per turn. Burn takes 1/16 and halves physical damage dealt. Paralysis halves speed and prevents 25% of attacks. Only one condition applies at a time. Switching pauses damage. Mega Drain restores half the damage dealt. Switching spends a turn. Defeat costs no credits.',
+  help: 'Adventure help',
+  arrowKeys: 'Alt and Left or Right Arrow',
+  moveSlot: 'Move the focused Pokémon.',
+  rulesTitle: 'Battle rules',
+  turnRules: 'Your lead goes first. Switching costs a turn. Your team heals before each battle.',
+  trainingRules:
+    'Wins raise the team’s level up to 56. Only the first win at each gym earns credits. Losing is free.',
+  conditionRules: 'Each Pokémon can have one condition. Damage pauses on the bench.',
+  ruleEffects: {
+    poison: 'Loses ⅛ of max HP per turn.',
+    burn: 'Loses 1/16 of max HP per turn and deals half physical damage.',
+    paralysis: 'Halves speed and blocks 25% of attacks.',
+    drain: 'Mega Drain restores half the damage dealt.',
+  },
   errors: {
     notEnoughEvolutionCredits: 'You need more credits for this evolution.',
     evolutionPriceChanged: 'The price changed. Review the current cost and confirm again.',
@@ -297,12 +296,9 @@ export const adventureEs = {
   gymsTab: 'Gimnasios',
   teamTitle: '¿Quién viene contigo?',
   pokemonCenter: 'Centro Pokémon',
-  teamHelp:
-    'Elige hasta seis Pokémon. La primera plaza inicia el combate. Cada victoria sube un nivel a todo el equipo, del 50 al 56.',
   slot: 'Plaza {number}',
   lead: 'Líder',
   makeLead: 'Hacer líder a {name}',
-  leadHelp: 'El líder abre el combate. Toca la corona para cambiarlo.',
   evolveNow: 'Evolucionar',
   viewOptions: 'Ver evolución de {name}',
   evolveShort: 'Evol.',
@@ -316,8 +312,7 @@ export const adventureEs = {
   centerTab: 'Centro',
   care: 'Curación',
   nurse: 'Enfermera',
-  welcome: '¡Hola, {name}!',
-  careHelp: 'Tu equipo se cura antes de cada combate. Pulsa la máquina para revisar sus PS y PP.',
+  welcome: '¡Hola, {name}! ¿Revisamos a tus Pokémon?',
   careDone: '¡Listos para el próximo combate!',
   noAilments: 'PS y PP completos. Sin estados alterados.',
   careFailure: 'No se pudo revisar el equipo. Vuelve a intentarlo.',
@@ -329,9 +324,6 @@ export const adventureEs = {
   centerPrepare: 'Ya tienes Pokémon en el PC. Forma tu equipo para retar a un gimnasio.',
   nextLeader: 'Siguiente: {leader}',
   practiceAvailable: 'Revanchas disponibles',
-  orderHelpTitle: 'Cambiar el orden',
-  reorderHelp:
-    'Arrastra los Pokémon o usa las flechas para cambiar el orden. Teclado: Alt + flecha izquierda/derecha.',
   moveEarlier: 'Mover a {name} antes',
   moveLater: 'Mover a {name} después',
   select: 'Seleccionar a {name}',
@@ -344,8 +336,6 @@ export const adventureEs = {
   openPc: 'Abrir PC',
   closePc: 'Cerrar PC',
   boxes: 'Cajas de Pokémon',
-  pcHelp:
-    'Toca un Pokémon para añadirlo o retirarlo. Arrástralo a una plaza del equipo o de vuelta a la caja.',
   box: 'Caja {number}',
   selectedTeam: '{count} / 6 en tu equipo',
   backToTeam: 'Volver al equipo',
@@ -372,8 +362,6 @@ export const adventureEs = {
   cancelSale: 'Cancelar',
   insufficient: 'Créditos insuficientes',
   gymsTitle: 'Gimnasios',
-  gymsHelp:
-    'Toca una ciudad disponible para entrar en su gimnasio. Gana para desbloquear el siguiente. La primera victoria da créditos; las revanchas son prácticas gratuitas.',
   challenge: 'Retar a {name}',
   practice: 'Practicar con {name}',
   locked: 'Gana primero el gimnasio anterior',
@@ -459,9 +447,21 @@ export const adventureEs = {
   processing: 'Resolviendo turno…',
   loading: 'Preparando tu aventura…',
   retry: 'Volver a intentar',
-  rulesTitle: 'Un combate clásico con reglas sencillas',
-  rules:
-    'Importan los tipos, velocidad, daño físico/especial, prioridad, precisión y PP. El veneno resta 1/8 de los PS máximos por turno. La quemadura resta 1/16 y reduce a la mitad el daño físico causado. La parálisis reduce la velocidad a la mitad e impide atacar un 25 % de las veces. Solo se aplica un estado a la vez. En reserva se pausa el daño. Megaagotar recupera la mitad del daño causado. Cambiar consume un turno. Perder no cuesta créditos.',
+  help: 'Ayuda de aventura',
+  arrowKeys: 'Alt y flecha izquierda o derecha',
+  moveSlot: 'Mover al Pokémon seleccionado.',
+  rulesTitle: 'Reglas de combate',
+  turnRules:
+    'El líder sale primero. Cambiar consume un turno. El equipo se cura antes de cada combate.',
+  trainingRules:
+    'Cada victoria sube un nivel al equipo hasta el 56. Solo la primera de cada gimnasio da créditos. Perder es gratis.',
+  conditionRules: 'Cada Pokémon admite un estado. En reserva se pausa el daño.',
+  ruleEffects: {
+    poison: 'Pierde ⅛ de los PS máximos por turno.',
+    burn: 'Pierde 1/16 de los PS máximos por turno y causa la mitad de daño físico.',
+    paralysis: 'Reduce la velocidad a la mitad e impide el 25 % de los ataques.',
+    drain: 'Megaagotar recupera la mitad del daño causado.',
+  },
   errors: {
     notEnoughEvolutionCredits: 'No tienes créditos suficientes para esta evolución.',
     evolutionPriceChanged: 'El precio ha cambiado. Revisa el coste antes de confirmar de nuevo.',

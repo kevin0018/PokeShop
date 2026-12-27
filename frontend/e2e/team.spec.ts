@@ -112,6 +112,35 @@ test('the team editor previews a leader, undo and evolution without changing the
   await page.screenshot({ path: testInfo.outputPath('team-narrow.png'), fullPage: true })
 })
 
+test('keyboard help follows the current station on a narrow screen', async ({ page }) => {
+  await mockTeam(page)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/aventura')
+  const trigger = page.getByRole('button', { name: 'Ayuda de aventura' })
+  const help = page.getByRole('dialog', { name: 'Ayuda de aventura' })
+  await expect(
+    page.locator('.team-slot.occupied[aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"]'),
+  ).toHaveCount(3)
+  await expect(page.locator('.adventure-rules, .team-order-help')).toHaveCount(0)
+  await expect(help).toBeHidden()
+  await trigger.press('Enter')
+  await expect(help).toContainText('Reglas de combate')
+  await expect(help).toContainText('Alt')
+  await expect(help).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(trigger).toBeFocused()
+
+  await page.getByRole('button', { name: 'Gimnasios', exact: true }).press('Enter')
+  await expect(page.locator('.kanto-terrain')).toBeVisible()
+  await trigger.press('Space')
+  await expect(help).toContainText('Reglas de combate')
+  await expect(help).not.toContainText('Alt')
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
 test('the nurse checks the saved team inline, allows retry and discards late results', async ({
   page,
 }) => {
