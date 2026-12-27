@@ -50,6 +50,8 @@ class Sale(Purchase):
 
 class Evolution(Purchase):
     target_id: int = Field(gt=0)
+    cost: int = Field(gt=0, strict=True)
+    request_id: uuid.UUID
 
 
 class Team(BaseModel):
@@ -215,7 +217,9 @@ async def evolve(body: Evolution, request: Request, db=Depends(get_engine)):
     mutation(request)
     async with db.begin() as conn:
         trainer = await service.session(conn, token_from(request), lock=True)
-        return await service.evolve(conn, trainer, body.pokemon_id, body.target_id)
+        return await service.evolve(
+            conn, trainer, body.pokemon_id, body.target_id, body.cost, body.request_id
+        )
 
 
 @router.post("/battles", status_code=201)

@@ -169,6 +169,8 @@ SHOP_IDS = [
 ]
 
 MAX_LEVEL = 56
+# Charge for the unlocked stage, even when the companion has trained past it.
+EVOLUTION_COSTS = {51: 50, 52: 100, 53: 150}
 # Minimum level and direct evolutions available in the playable catalog.
 EVOLUTIONS = {
     1: (51, (2,)),

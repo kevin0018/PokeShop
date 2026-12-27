@@ -9,7 +9,14 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from .battle import fighter, resolve_turn
-from .content import EVOLUTIONS, GYMS, MAX_LEVEL, SHOP_IDS, credit_price
+from .content import (
+    EVOLUTION_COSTS,
+    EVOLUTIONS,
+    GYMS,
+    MAX_LEVEL,
+    SHOP_IDS,
+    credit_price,
+)
 from .security import (
     SESSION_SECONDS,
     csrf_token,
@@ -199,6 +206,7 @@ def companion(pokemon, owned):
             {
                 "id": target,
                 "level": minimum,
+                "cost": EVOLUTION_COSTS[minimum],
                 "ready": row["level"] >= minimum and target not in owned,
             }
             for target in targets
@@ -388,7 +396,13 @@ async def sell(conn, trainer, pokemon_id, request_id):
     )
 
 
-async def evolve(conn, trainer, source, target):
+async def evolve(conn, trainer, source, target, confirmed_cost, request_id):
+    ids = [source, target]
+    previous = await receipt(conn, trainer, request_id, "evolution", ids)
+    if previous:
+        if previous["cost"] != confirmed_cost:
+            fail("invalidTransaction")
+        return previous
     await require_idle(conn, trainer["id"])
     owned = await collection_rows(conn, trainer["id"])
     if source not in owned:
@@ -398,6 +412,11 @@ async def evolve(conn, trainer, source, target):
         fail("invalidEvolution", 422)
     if target in owned:
         fail("alreadyOwned")
+    cost = EVOLUTION_COSTS[minimum]
+    if confirmed_cost != cost:
+        fail("evolutionPriceChanged")
+    if trainer["credits"] < cost:
+        fail("notEnoughEvolutionCredits")
     if not await pokemon_data(conn, [target]):
         fail("catalogNotReady", 503)
 
@@ -411,13 +430,16 @@ async def evolve(conn, trainer, source, target):
         ),
         {"id": trainer["id"], "target": target, "source": source},
     )
-    if source in trainer["team"]:
-        team = [target if i == source else i for i in trainer["team"]]
-        await conn.execute(
-            text("UPDATE trainers SET team=CAST(:team AS jsonb) WHERE id=:id"),
-            {"id": trainer["id"], "team": json.dumps(team)},
-        )
-    return {"ok": True}
+    team = [target if i == source else i for i in trainer["team"]]
+    await conn.execute(
+        text(
+            "UPDATE trainers SET credits=credits-:cost, team=CAST(:team AS jsonb) WHERE id=:id"
+        ),
+        {"id": trainer["id"], "team": json.dumps(team), "cost": cost},
+    )
+    return await record_receipt(
+        conn, trainer, request_id, "evolution", ids, {"ok": True, "cost": cost}
+    )
 
 
 def battle_response(row):
