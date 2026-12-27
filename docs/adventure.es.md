@@ -46,13 +46,13 @@ La entrada al combate utiliza dos franjas negras consecutivas y las omite con mo
 
 `/aventura` abre el Centro Pokémon con **Mi equipo** a la vista. Los enlaces a `/aventura?tab=team` llevan al mismo Centro. Si hay un combate activo, se reanuda al entrar.
 
-Pulsa **Curación** en el mostrador para revisar el equipo guardado. La enfermera confirma el resultado en la propia escena y cada ficha muestra los PS, los PP totales y cualquier estado alterado. La consulta autenticada `GET /api/v1/adventure/recovery` usa la misma preparación que el siguiente combate y solo lee datos. El equipo se cura automáticamente al iniciar cada batalla. Si cambias el equipo, guarda o deshaz los cambios antes de volver a revisarlo.
+Al pulsar **Curación**, el personaje se acerca al mostrador. La revisión del equipo guardado empieza al llegar. Si el personaje ya está allí o has activado el movimiento reducido, empieza de inmediato. La enfermera confirma el resultado en la propia escena y cada ficha muestra los PS, los PP totales y cualquier estado alterado. La consulta autenticada `GET /api/v1/adventure/recovery` usa la misma preparación que el siguiente combate y solo lee datos. El equipo se cura automáticamente al iniciar cada batalla. Si cambias el equipo, guarda o deshaz los cambios antes de volver a revisarlo.
 
-Para cambiar el orden, arrastra a tus Pokémon, usa las flechas de 44 px o pulsa Alt + flecha izquierda o derecha con el foco en una plaza. El primer Pokémon abre el combate. Los cambios se guardan al pulsar **Guardar equipo**. Al recargar se recupera el último orden guardado. Durante el combate se bloquean la edición y la revisión.
+El botón **Ayuda de aventura** (?) reúne los atajos y las reglas de combate. Para cambiar el orden, arrastra a tus Pokémon, usa las flechas de 44 px o pulsa Alt + flecha izquierda o derecha con el foco en una plaza. El primer Pokémon abre el combate. Los cambios se guardan al pulsar **Guardar equipo**. Al recargar se recupera el último orden guardado. Durante el combate se bloquean la edición y la revisión.
 
 ## Autoridad y recuperación
 
-El Centro Pokémon incluye un PC en pixel art que se puede pulsar. Abre la colección en un modal con cajas de 30 plazas, selección del equipo y ventas con confirmación. Las cajas muestran la colección en grupos de 30; cerrar el PC conserva el borrador del equipo, que se guarda con «Guardar equipo».
+El PC organiza la colección en cajas de 30 plazas. Si quitas un Pokémon del equipo, también al arrastrarlo a la caja, **Enviar al PC** pide confirmación y mantiene al Pokémon en tu colección. **Cancelar** tiene el foco inicial. Al cerrar el PC se conserva el borrador. **Guardar equipo** actualiza el equipo y muestra el estado junto a los controles. Si falla la conexión, la aplicación comprueba el equipo guardado antes de permitir otro intento. **Vender** tiene su propia confirmación con el importe del reembolso y elimina al Pokémon de la colección.
 
 El servidor calcula precios, saldo, propiedad, turnos y decisiones del rival. Las transacciones bloquean primero al entrenador para serializar operaciones. Cada batalla guarda su estado y revisión; un turno repetido o antiguo devuelve 409. Solo puede existir una batalla activa por entrenador. Se comprueba la propiedad al leer y modificar cada combate. Recargar o cerrar sesión conserva el progreso y la batalla.
 

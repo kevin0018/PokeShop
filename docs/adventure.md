@@ -46,13 +46,13 @@ Battle entry uses two consecutive black wipes and skips them with reduced motion
 
 `/aventura` opens the Pokémon Center with **My team** already visible. Links to `/aventura?tab=team` open the same Center. If a battle is in progress, it resumes on entry.
 
-Select **Healing** at the counter to check the saved team. The nurse confirms the result in the lobby and each team card shows HP, total PP and any status condition. The authenticated, read-only request to `GET /api/v1/adventure/recovery` uses the same lineup preparation as battle entry. Recovery happens automatically at the start of each battle. Save or undo team edits before checking again.
+Select **Healing** to walk to the counter. The checkup starts on arrival. It starts immediately if the trainer is already there or reduced motion is enabled. The nurse confirms the result in the lobby and each team card shows HP, total PP and any status condition. The authenticated, read-only request to `GET /api/v1/adventure/recovery` uses the same lineup preparation as battle entry. Recovery happens automatically at the start of each battle. Save or undo team edits before checking again.
 
-Drag Pokémon, use the 44 px arrow buttons or press Alt + left or right arrow on a focused slot to reorder the team. The first Pokémon leads the battle. Select **Save team** to keep your changes. Reloading restores the last saved order. Team edits and checkups are disabled during battle.
+Open **Adventure help** (?) for keyboard shortcuts and battle rules. Drag Pokémon, use the 44 px arrow buttons or press Alt + left or right arrow on a focused slot to reorder the team. The first Pokémon leads the battle. Select **Save team** to keep your changes. Reloading restores the last saved order. Team edits and checkups are disabled during battle.
 
 ## Authority and recovery
 
-The Pokémon Center contains a clickable pixel-art PC. It opens the collection in a modal with 30-slot boxes, team selection and confirmed sales. Boxes display the collection in groups of 30; closing the PC keeps the draft team, which is persisted with Save team.
+The PC organizes the collection into boxes of 30. Removing a team member, including dragging one to a box, opens a **Send to PC** confirmation with **Cancel** focused. The Pokémon stays in your collection. Closing the PC keeps the draft. **Save team** updates the roster and displays the save status alongside the controls. After a connection failure, the app checks the saved roster before allowing a retry. **Sell** has its own confirmation with the refund amount and removes the Pokémon from the collection.
 
 The API accepts only intents. It loads prices, balances, ownership, moves and opponent decisions itself. Trainer row locks serialize purchases, team updates and battles. Each battle holds a server-side snapshot and revision; stale/replayed turns return 409. One active battle per trainer is enforced by a partial unique index. Ownership is checked on every battle read/write. Battles persist across reloads and login; animation does not control outcomes or rewards.
 
