@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const shop = [
   'Bulbasaur',
@@ -18,9 +18,7 @@ const shop = [
   image_url: '',
 }))
 
-test('the team editor previews a leader, undo and evolution without changing the saved roster', async ({
-  page,
-}, testInfo) => {
+async function mockTeam(page: Page) {
   const writes: string[] = []
   await page.route('**/api/v1/adventure/**', async (route) => {
     const path = new URL(route.request().url()).pathname
@@ -49,31 +47,30 @@ test('the team editor previews a leader, undo and evolution without changing the
     return route.fulfill({ json: { items: path.endsWith('/shop') ? shop : [] } })
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  return writes
+}
+
+test('the team editor previews a leader, undo and evolution without changing the saved roster', async ({
+  page,
+}, testInfo) => {
+  const writes = await mockTeam(page)
   await page.goto('/aventura')
   const center = page.locator('.center-hub')
-  await expect(center.getByRole('heading', { name: 'Centro Pokémon' })).toBeVisible()
-  await expect(page.locator('.team-slot')).toHaveCount(0)
-  for (const width of [1340, 900, 375, 320]) {
-    await page.setViewportSize({ width, height: 820 })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    const top = (await center.locator('.lobby').boundingBox())!.y
-    for (const label of await center.locator('.lobby-map button span').all())
-      expect((await label.boundingBox())!.y).toBeGreaterThan(top + 3)
-  }
-  await center.getByRole('button', { name: 'Abrir PC' }).click()
-  await expect(page.getByRole('dialog', { name: 'Tu colección' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(center.getByRole('button', { name: 'Abrir PC' })).toBeFocused()
-  await center.getByRole('button', { name: 'Mi equipo' }).click()
-  await expect(page).toHaveURL(/tab=team/)
   const slots = page.locator('.team-slot')
+  await expect(center.getByRole('heading', { name: 'Centro Pokémon' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Mi equipo/, level: 2 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mi equipo' })).toHaveCount(0)
   await expect(slots).toHaveCount(6)
   await expect(slots.first()).toContainText('Líder')
   await expect(slots.first()).toContainText('Nivel 51')
   await expect(slots.first()).toContainText('Veneno')
   await expect(slots.first().locator('.fighter-pixels')).toBeVisible()
-  for (const width of [1340, 768, 414, 375, 320]) {
+  for (const width of [1340, 1100, 1024, 900, 768, 414, 375, 320]) {
     await page.setViewportSize({ width, height: 820 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const top = (await center.locator('.lobby').boundingBox())!.y
+    for (const label of await center.locator('.lobby-map button span').all())
+      expect((await label.boundingBox())!.y).toBeGreaterThan(top + 3)
     expect(
       await slots.evaluateAll((cards) =>
         cards.every((card) => card.scrollWidth <= card.clientWidth),
@@ -81,13 +78,20 @@ test('the team editor previews a leader, undo and evolution without changing the
     ).toBe(true)
     const sprite = await slots.first().locator('.fighter-pixels').boundingBox()
     expect(sprite!.width).toBeGreaterThan(60)
-    const actions = page.locator('.team-slot button')
+    const actions = page.locator('.lobby-map button, .team-slot button')
     expect(
       await actions.evaluateAll((buttons) =>
-        buttons.every((button) => button.clientHeight >= 44 && button.clientWidth >= 44),
+        buttons.every((button) => {
+          const box = button.getBoundingClientRect()
+          return box.height >= 44 && box.width >= 44
+        }),
       ),
     ).toBe(true)
   }
+  await center.getByRole('button', { name: 'Abrir PC' }).click()
+  await expect(page.getByRole('dialog', { name: 'Tu colección' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(center.getByRole('button', { name: 'Abrir PC' })).toBeFocused()
   await page.getByRole('button', { name: 'Hacer líder a Charmander' }).click()
   await expect(slots.first()).toContainText('Charmander')
   await expect(page.getByRole('button', { name: 'Ver evolución de Bulbasaur' })).toBeDisabled()
@@ -106,4 +110,81 @@ test('the team editor previews a leader, undo and evolution without changing the
   await page.keyboard.press('Escape')
   expect(writes).toEqual([])
   await page.screenshot({ path: testInfo.outputPath('team-narrow.png'), fullPage: true })
+})
+
+test('the nurse checks the saved team inline, allows retry and discards late results', async ({
+  page,
+}) => {
+  const writes = await mockTeam(page)
+  const recovery = '**/api/v1/adventure/recovery'
+  const methods: string[] = []
+  const first = Promise.withResolvers<void>()
+  const late = Promise.withResolvers<void>()
+  await page.route(recovery, async (route) => {
+    methods.push(route.request().method())
+    if (methods.length === 1) {
+      await first.promise
+      return route.fulfill({ status: 503, json: { detail: 'catalogNotReady' } })
+    }
+    if (methods.length === 3) await late.promise
+    // The response order must not decide which card receives a reading.
+    return route.fulfill({
+      json: {
+        items: [
+          { id: 7, hp: 123, max_hp: 123, pp: 80, max_pp: 80, condition: null },
+          { id: 1, hp: 124, max_hp: 124, pp: 85, max_pp: 85, condition: null },
+          { id: 4, hp: 119, max_hp: 119, pp: 75, max_pp: 75, condition: null },
+        ],
+      },
+    })
+  })
+
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/aventura?tab=team')
+  const care = page.getByRole('button', { name: 'Curación' })
+  const status = page.locator('.nurse-message').getByRole('status')
+  const readings = page.locator('.team-slot .slot-recovery')
+  await expect(page.locator('.lobby-map')).toBeVisible()
+  await expect(page.locator('.team-slot.occupied')).toHaveCount(3)
+
+  await care.focus()
+  await page.keyboard.press('Enter')
+  await expect(status).toContainText('Revisando')
+  await expect(care).toBeFocused()
+  await page.keyboard.press('Enter')
+  first.resolve()
+  await expect(status).toContainText('No se pudo revisar')
+  await expect(care).toBeFocused()
+  await expect(readings).toHaveCount(0)
+  expect(methods).toEqual(['GET'])
+
+  await care.click()
+  await expect(status).toContainText('PS y PP completos')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(care).toBeFocused()
+  await expect(readings).toHaveText([/124\/124.*85\/85/s, /119\/119.*75\/75/s, /123\/123.*80\/80/s])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  const promote = page.getByRole('button', { name: 'Hacer líder a Charmander' })
+  const undo = page.getByRole('button', { name: 'Deshacer cambios' })
+  await promote.click()
+  await expect(readings).toHaveCount(0)
+  await expect(care).toBeDisabled()
+  await undo.click()
+  await expect(readings).toHaveCount(0)
+
+  const response = page.waitForResponse(recovery)
+  await care.click()
+  await expect(status).toContainText('Revisando')
+  await promote.click()
+  await expect(status).toContainText('Guarda o deshaz')
+  // Undo before the response arrives, so checking only the final roster would be insufficient.
+  await undo.click()
+  late.resolve()
+  await (await response).finished()
+  await expect(care).toBeEnabled()
+  await expect(status).not.toContainText('PS y PP completos')
+  await expect(readings).toHaveCount(0)
+  expect(methods).toEqual(['GET', 'GET', 'GET'])
+  expect(writes).toEqual([])
 })

@@ -116,10 +116,9 @@ const receptionText = computed(() => {
 })
 const route = useRoute()
 const router = useRouter()
-type Station = 'center' | 'team' | 'gyms'
-const tab = computed<Station>(() =>
-  route.query.tab === 'team' || route.query.tab === 'gyms' ? route.query.tab : 'center',
-)
+// Existing team links from the account menu, cart and catalog open the same Center.
+type Station = 'center' | 'gyms'
+const tab = computed<Station>(() => (route.query.tab === 'gyms' ? 'gyms' : 'center'))
 function visit(station: Station) {
   void router.push({ path: '/aventura', query: station === 'center' ? {} : { tab: station } })
 }
@@ -227,10 +226,14 @@ const errorText = computed(() =>
     : t('adventure.errors.connectionError'),
 )
 const slots = computed(() =>
-  Array.from({ length: 6 }, (_, i) =>
-    game.trainer?.collection.find((p) => p.id === draft.value[i]),
-  ),
+  Array.from({ length: 6 }, (_, i) => {
+    const member = game.trainer?.collection.find((p) => p.id === draft.value[i])
+    if (!member) return
+    const recovery = reception.value?.report?.find((item) => item.id === member.id)
+    return { ...member, recovery }
+  }),
 )
+const nextGym = computed(() => game.gyms[game.trainer?.medals.length ?? 0])
 
 watch(
   () => game.trainer?.team,
@@ -790,28 +793,10 @@ async function play(action: BattleAction) {
         <button v-if="game.active" class="button primary resume-battle" @click="arenaOpen = true">
           {{ t('adventure.resume') }}
         </button>
-        <CenterReception
-          v-if="tab === 'center'"
-          ref="reception"
-          :arriving="justEntered"
-          :dirty="dirty"
-          :disabled="game.active || blocked"
-          @arrived="justEntered = false"
-          @open-pc="pcDialog?.showModal()"
-          @visit="visit"
-        >
-          <template #evolutions>
-            <EvolutionDesk
-              :disabled="dirty || game.active || blocked"
-              :error-text="errorText"
-              @evolved="saved = false"
-            />
-          </template>
-        </CenterReception>
-        <div v-else class="trainer-navigation">
+        <div class="trainer-navigation">
           <nav class="adventure-tabs" :aria-label="t('adventure.nav')">
             <button
-              v-for="item in ['center', 'team', 'gyms'] as const"
+              v-for="item in ['center', 'gyms'] as const"
               :key="item"
               :aria-pressed="tab === item"
               @click="visit(item)"
@@ -831,34 +816,42 @@ async function play(action: BattleAction) {
           </div>
         </div>
 
-        <section v-if="tab === 'team'" class="pokemon-center">
-          <header class="team-heading">
-            <h1>
-              {{ t('adventure.title') }} <small>{{ draft.length }} / 6</small>
-            </h1>
-            <div class="team-toolbar">
-              <EvolutionDesk
-                ref="evolutions"
-                :disabled="dirty || game.active || blocked"
-                :error-text="errorText"
-                @evolved="saved = false"
-              />
-              <button
-                class="button primary"
-                :disabled="blocked || game.active"
-                aria-haspopup="dialog"
-                @click="pcDialog?.showModal()"
-              >
-                <Monitor :size="18" />{{ t('adventure.collectionLink') }}
-              </button>
-            </div>
-          </header>
-          <p v-if="!game.trainer.collection.length" class="team-start">
-            {{ t('adventure.emptyCollection') }}
-            <RouterLink to="/catalogo">{{ t('catalog') }} <ArrowRight :size="16" /></RouterLink>
-          </p>
+        <section v-if="tab === 'center'" class="pokemon-center">
           <div class="center-station">
+            <CenterReception
+              ref="reception"
+              :arriving="justEntered"
+              :dirty="dirty"
+              :disabled="game.active || blocked"
+              @arrived="justEntered = false"
+              @open-pc="pcDialog?.showModal()"
+            />
             <div class="center-body">
+              <header class="team-heading">
+                <h2>
+                  {{ t('adventure.teamTab') }} <small>{{ draft.length }} / 6</small>
+                </h2>
+                <div class="team-toolbar">
+                  <EvolutionDesk
+                    ref="evolutions"
+                    :disabled="dirty || game.active || blocked"
+                    :error-text="errorText"
+                    @evolved="saved = false"
+                  />
+                  <button
+                    class="button primary"
+                    :disabled="blocked || game.active"
+                    aria-haspopup="dialog"
+                    @click="pcDialog?.showModal()"
+                  >
+                    <Monitor :size="18" />{{ t('adventure.collectionLink') }}
+                  </button>
+                </div>
+              </header>
+              <p v-if="!game.trainer.collection.length" class="team-start">
+                {{ t('adventure.emptyCollection') }}
+                <RouterLink to="/catalogo">{{ t('catalog') }} <ArrowRight :size="16" /></RouterLink>
+              </p>
               <div
                 ref="teamSlots"
                 class="team-slots"
@@ -939,6 +932,21 @@ async function play(action: BattleAction) {
                         >{{ t('types.' + type) }}</span
                       >
                     </span>
+                    <div v-if="member.recovery" class="slot-recovery">
+                      <span
+                        >{{ member.recovery.hp }}/{{ member.recovery.max_hp }}
+                        {{ t('adventure.hp') }}</span
+                      >
+                      <span>{{
+                        t('adventure.pp', {
+                          current: member.recovery.pp,
+                          max: member.recovery.max_pp,
+                        })
+                      }}</span>
+                      <span v-if="member.recovery.condition">{{
+                        t('adventure.effects.' + member.recovery.condition)
+                      }}</span>
+                    </div>
                     <div class="slot-order-controls">
                       <button
                         :disabled="i === 0 || game.active || blocked"
@@ -974,7 +982,11 @@ async function play(action: BattleAction) {
                     v-else
                     class="empty-slot-access"
                     :aria-label="
-                      t('adventure.slot', { number: i + 1 }) + ' · ' + t('adventure.openPc')
+                      t('adventure.addSlot') +
+                      ' · ' +
+                      t('adventure.slot', { number: i + 1 }) +
+                      ' · ' +
+                      t('adventure.openPc')
                     "
                     :disabled="game.active || blocked"
                     aria-haspopup="dialog"
@@ -1010,7 +1022,14 @@ async function play(action: BattleAction) {
             </div>
             <aside class="team-side">
               <div class="badge-case">
-                <h2>{{ t('adventure.badges') }}</h2>
+                <header>
+                  <h2>{{ t('adventure.badges') }}</h2>
+                  <span>{{
+                    nextGym
+                      ? t('adventure.nextLeader', { leader: nextGym.leader })
+                      : t('adventure.practiceAvailable')
+                  }}</span>
+                </header>
                 <ol>
                   <li
                     v-for="g in game.gyms"
@@ -1019,7 +1038,14 @@ async function play(action: BattleAction) {
                   >
                     <img
                       :src="`/studio/badges/${g.id}.png`"
-                      :alt="g.leader"
+                      :alt="
+                        t(
+                          game.trainer.medals.includes(g.id)
+                            ? 'adventure.badgeEarned'
+                            : 'adventure.badgePending',
+                          { leader: g.leader },
+                        )
+                      "
                       :title="g.leader"
                       width="38"
                       height="38"
