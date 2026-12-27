@@ -226,6 +226,19 @@ async def challenge(body: Challenge, request: Request, db=Depends(get_engine)):
         return await service.start_battle(conn, trainer, body.gym_id)
 
 
+@router.get("/battles")
+async def archive(
+    request: Request,
+    response: Response,
+    before: uuid.UUID | None = None,
+    db=Depends(get_engine),
+):
+    response.headers["Cache-Control"] = "no-store"
+    async with db.connect() as conn:
+        trainer = await service.session(conn, token_from(request))
+        return await service.battle_archive(conn, trainer["id"], before)
+
+
 @router.get("/battles/{battle_id}")
 async def battle(
     battle_id: uuid.UUID, request: Request, response: Response, db=Depends(get_engine)

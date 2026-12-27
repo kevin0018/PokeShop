@@ -488,6 +488,38 @@ async def start_battle(conn, trainer, gym_id):
     )
 
 
+async def battle_archive(conn, trainer_id, before=None):
+    # Only list summaries. Load a single snapshot through the existing ownership check.
+    cursor = (
+        """
+        AND (created_at,id) < (
+            SELECT created_at,id FROM trainer_battles
+            WHERE trainer_id=:trainer AND id=:before AND status!='active'
+        )
+    """
+        if before
+        else ""
+    )
+    rows = (
+        (
+            await conn.execute(
+                text(
+                    """
+            SELECT id,gym_id,status,created_at,revision
+            FROM trainer_battles WHERE trainer_id=:trainer AND status!='active'
+        """
+                    + cursor
+                    + " ORDER BY created_at DESC,id DESC LIMIT 11"
+                ),
+                {"trainer": trainer_id, "before": before},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return {"items": [dict(row) for row in rows[:10]], "more": len(rows) > 10}
+
+
 async def battle_row(conn, trainer_id, battle_id, lock=False):
     row = (
         (

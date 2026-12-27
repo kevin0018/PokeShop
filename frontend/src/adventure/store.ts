@@ -76,6 +76,13 @@ export interface Battle {
   history?: { turn: number; events: BattleEvent[] }[]
   reward: number
 }
+export interface BattleSummary {
+  id: string
+  gym_id: number
+  status: Exclude<Battle['status'], 'active'>
+  created_at: string
+  revision: number
+}
 export interface Gym {
   id: number
   leader: string
@@ -157,6 +164,16 @@ export const useAdventureStore = defineStore('adventure', () => {
     }
   }
 
+  function archive(before?: string) {
+    return request<{ items: BattleSummary[]; more: boolean }>(
+      before ? `/battles?before=${encodeURIComponent(before)}` : '/battles',
+    )
+  }
+
+  function replay(id: string) {
+    return request<Battle>(`/battles/${encodeURIComponent(id)}`)
+  }
+
   let pendingLoad: Promise<void> | undefined
 
   function load() {
@@ -221,5 +238,7 @@ export const useAdventureStore = defineStore('adventure', () => {
     load,
     refresh,
     mutate,
+    archive,
+    replay,
   }
 })

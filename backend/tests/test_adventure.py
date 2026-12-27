@@ -645,6 +645,33 @@ class AdventureAPITests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             self.assertEqual(sorted(pool.map(redeem, range(2))), [201, 403])
 
+    def test_archive_lists_only_completed_battles_without_replaying_turns(self):
+        path = "/api/v1/adventure/battles"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.setup_team()
+        ids = []
+        for _ in range(11):
+            battle = self.post("battles", {"gym_id": 1}).json()
+            ids.append(battle["id"])
+            result = self.post(
+                f'battles/{battle["id"]}/turns', {"kind": "surrender", "revision": 0}
+            ).json()
+        active = self.post("battles", {"gym_id": 1}).json()
+        response = self.client.get(path)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        page = response.json()
+        self.assertTrue(page["more"])
+        self.assertEqual([row["id"] for row in page["items"]], ids[:0:-1])
+        self.assertNotIn("state", page["items"][0])
+        older = self.client.get(path, params={"before": ids[1]}).json()
+        self.assertFalse(older["more"])
+        self.assertEqual([row["id"] for row in older["items"]], ids[:1])
+        self.assertEqual(self.client.get(f"{path}/{ids[-1]}").json(), result)
+        self.assertEqual(self.client.get(f"{path}/{active['id']}").json(), active)
+        self.assertEqual(
+            self.client.get("/api/v1/adventure/me").json()["collection"][0]["level"], 50
+        )
+
     def test_battle_cannot_be_read_or_changed_by_another_trainer(self):
         self.setup_team()
         battle = self.post("battles", {"gym_id": 1}).json()
@@ -670,6 +697,10 @@ class AdventureAPITests(unittest.TestCase):
                 201,
             )
             csrf = other.get("/api/v1/adventure/me").json()["csrf_token"]
+            self.post(
+                f'battles/{battle["id"]}/turns', {"revision": 0, "kind": "surrender"}
+            )
+            self.assertEqual(other.get("/api/v1/adventure/battles").json()["items"], [])
             self.assertEqual(
                 other.get(f'/api/v1/adventure/battles/{battle["id"]}').status_code, 404
             )
