@@ -207,3 +207,17 @@ test('selling a member preserves unrelated draft edits until undo', async ({ pag
     { pokemon_id: 1, request_id: expect.any(String) },
   ])
 })
+
+test('the saved message leaves mobile team controls uncovered', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const writes = await openCenter(page)
+  const slots = page.locator('.team-slot')
+  await slots.first().press('Alt+ArrowRight')
+  await page.getByRole('button', { name: 'Guardar equipo', exact: true }).click()
+  const status = page.locator('.team-save [role="status"]')
+  await expect(status).toHaveText('Equipo guardado')
+  await slots.nth(1).evaluate((slot) => slot.scrollIntoView({ block: 'end', behavior: 'instant' }))
+  const bottom = await slots.last().evaluate((slot) => slot.getBoundingClientRect().bottom)
+  expect((await status.boundingBox())!.y).toBeGreaterThanOrEqual(bottom)
+  expect(writes).toHaveLength(1)
+})
