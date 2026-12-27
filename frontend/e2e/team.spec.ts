@@ -18,6 +18,15 @@ const shop = [
   image_url: '',
 }))
 
+// The response order must not decide which card receives a reading.
+const recoveryReport = {
+  items: [
+    { id: 7, hp: 123, max_hp: 123, pp: 80, max_pp: 80, condition: null },
+    { id: 1, hp: 124, max_hp: 124, pp: 85, max_pp: 85, condition: null },
+    { id: 4, hp: 119, max_hp: 119, pp: 75, max_pp: 75, condition: null },
+  ],
+}
+
 async function mockTeam(page: Page) {
   const writes: string[] = []
   await page.route('**/api/v1/adventure/**', async (route) => {
@@ -141,6 +150,63 @@ test('keyboard help follows the current station on a narrow screen', async ({ pa
   await expect(trigger).toBeFocused()
 })
 
+test('the nurse waits for the trainer to reach the counter before checking the team', async ({
+  page,
+}) => {
+  await mockTeam(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const visits: string[] = []
+  await page.route('**/api/v1/adventure/recovery', async (route) => {
+    const arrived = await page
+      .locator('.lobby-player[data-position="counter"]:not([data-walking-to])')
+      .count()
+    visits.push(arrived ? route.request().method() : 'before arrival')
+    return route.fulfill({ json: recoveryReport })
+  })
+  await page.goto('/aventura')
+  // Hold each walk until the test finishes it, independent of the frame rate.
+  await page.addStyleTag({
+    content: '.lobby-player[data-walking-to] { animation-play-state: paused !important }',
+  })
+  const player = page.locator('.lobby-player')
+  const care = page.getByRole('button', { name: 'Curación' })
+  const pc = page.getByRole('dialog', { name: 'Tu colección' })
+  const finishWalk = () => player.evaluate((el) => el.getAnimations().forEach((a) => a.finish()))
+
+  await care.press('Enter')
+  await expect(player).toHaveAttribute('data-walking-to', 'counter')
+  await expect(player).toHaveAttribute('data-position', 'lobby')
+  await page.keyboard.press('Enter')
+  expect(visits).toEqual([])
+  await finishWalk()
+  await expect(page.locator('.slot-recovery')).toHaveCount(3)
+  expect(visits).toEqual(['GET'])
+  await care.click()
+  await expect.poll(() => visits).toEqual(['GET', 'GET'])
+
+  await page.getByRole('button', { name: 'Abrir PC', exact: true }).click()
+  await expect(player).toHaveAttribute('data-walking-to', 'pc')
+  await expect(player).toHaveAttribute('data-position', 'counter')
+  await expect(pc).toBeHidden()
+  await finishWalk()
+  await expect(pc).toBeVisible()
+  await expect(player).toHaveAttribute('data-position', 'pc')
+  await expect(player).not.toHaveAttribute('data-walking-to')
+  await page.keyboard.press('Escape')
+  await care.click()
+  await expect(player).toHaveAttribute('data-walking-to', 'counter')
+  await expect(player).toHaveAttribute('data-position', 'pc')
+  await page.getByRole('button', { name: 'Gimnasios', exact: true }).click()
+  await expect(player).toHaveCount(0)
+  expect(visits).toEqual(['GET', 'GET'])
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Centro', exact: true }).click()
+  await care.click()
+  await expect(page.locator('.slot-recovery')).toHaveCount(3)
+  expect(visits).toEqual(['GET', 'GET', 'GET'])
+})
+
 test('the nurse checks the saved team inline, allows retry and discards late results', async ({
   page,
 }) => {
@@ -156,16 +222,7 @@ test('the nurse checks the saved team inline, allows retry and discards late res
       return route.fulfill({ status: 503, json: { detail: 'catalogNotReady' } })
     }
     if (methods.length === 3) await late.promise
-    // The response order must not decide which card receives a reading.
-    return route.fulfill({
-      json: {
-        items: [
-          { id: 7, hp: 123, max_hp: 123, pp: 80, max_pp: 80, condition: null },
-          { id: 1, hp: 124, max_hp: 124, pp: 85, max_pp: 85, condition: null },
-          { id: 4, hp: 119, max_hp: 119, pp: 75, max_pp: 75, condition: null },
-        ],
-      },
-    })
+    return route.fulfill({ json: recoveryReport })
   })
 
   await page.setViewportSize({ width: 320, height: 740 })

@@ -265,6 +265,7 @@ const accessPhase = ref<'idle' | 'checking' | 'crossing'>('idle')
 const exterior = ref<HTMLElement>()
 const reception = ref<InstanceType<typeof CenterReception>>()
 const justEntered = ref(false)
+const centerBusy = computed(() => game.active || blocked.value || !!reception.value?.walking)
 
 async function authenticate() {
   if (accessPhase.value !== 'idle' || game.busy) return
@@ -836,13 +837,13 @@ async function play(action: BattleAction) {
                 <div class="team-toolbar">
                   <EvolutionDesk
                     ref="evolutions"
-                    :disabled="dirty || game.active || blocked"
+                    :disabled="dirty || centerBusy"
                     :error-text="errorText"
                     @evolved="saved = false"
                   />
                   <button
                     class="button primary"
-                    :disabled="blocked || game.active"
+                    :disabled="centerBusy"
                     aria-haspopup="dialog"
                     @click="pcDialog?.showModal()"
                   >
@@ -907,7 +908,7 @@ async function play(action: BattleAction) {
                     </button>
                     <button
                       class="slot-remove"
-                      :disabled="game.active || blocked"
+                      :disabled="centerBusy"
                       :title="t('adventure.removeFromTeam', { name: name(member) })"
                       :aria-label="t('adventure.removeFromTeam', { name: name(member) })"
                       @click="toggle(member.id)"
@@ -959,7 +960,7 @@ async function play(action: BattleAction) {
                       <button
                         v-if="member.evolutions.some((e) => e.ready)"
                         class="slot-evolve"
-                        :disabled="dirty || blocked || game.active"
+                        :disabled="dirty || centerBusy"
                         aria-haspopup="dialog"
                         :aria-label="t('adventure.viewOptions', { name: name(member) })"
                         @click="evolutions?.openDesk(member.id)"
@@ -990,7 +991,7 @@ async function play(action: BattleAction) {
                       ' · ' +
                       t('adventure.openPc')
                     "
-                    :disabled="game.active || blocked"
+                    :disabled="centerBusy"
                     aria-haspopup="dialog"
                     @click="pcDialog?.showModal()"
                   >

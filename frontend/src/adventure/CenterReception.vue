@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HeartPulse } from 'lucide-vue-next'
 import { useAdventureStore, type Recovery } from './store'
@@ -29,8 +29,9 @@ const message = computed(() => {
   return t('adventure.welcome', { name: game.trainer.username })
 })
 
-// A check belongs to one saved lineup. Ignore late replies even after an undo.
+// A check belongs to one saved lineup, including the walk to the counter.
 let revision = 0
+onBeforeUnmount(() => revision++)
 watch([() => game.trainer, () => props.dirty, () => game.active], () => {
   revision++
   report.value = undefined
@@ -38,14 +39,62 @@ watch([() => game.trainer, () => props.dirty, () => game.active], () => {
   checking.value = false
 })
 
-async function checkTeam() {
+type Destination = 'counter' | 'pc'
+const player = ref<HTMLElement>()
+const position = ref<'lobby' | Destination>('lobby')
+const walking = ref(false)
+const walkingTo = ref<Destination>()
+
+async function walkTo(destination: Destination) {
+  const actor = player.value
+  if (!actor || walking.value || checking.value || props.disabled) return false
+  if (position.value === destination) return true
+  walking.value = true
+  try {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      actor.closest('.lobby-map')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      // Wait for the entrance first. The child sprite's stride loops independently.
+      if (props.arriving) {
+        await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
+        if (!actor.isConnected || props.disabled) return false
+      }
+      walkingTo.value = destination
+      await nextTick()
+      await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
+    }
+    if (!actor.isConnected || player.value !== actor || props.disabled) return false
+    if (props.arriving) emit('arrived')
+    position.value = destination
+    return true
+  } finally {
+    walkingTo.value = undefined
+    walking.value = false
+  }
+}
+
+async function checkTeam(event: MouseEvent) {
   const team = game.trainer?.team
-  if (checking.value || pending.value || props.disabled || props.dirty || !team?.length) return
+  if (
+    event.detail > 1 ||
+    walking.value ||
+    checking.value ||
+    props.disabled ||
+    props.dirty ||
+    !team?.length
+  )
+    return
   const current = revision
-  position.value = 'counter'
-  checking.value = true
   failed.value = false
   report.value = undefined
+  if (
+    !(await walkTo('counter')) ||
+    revision !== current ||
+    props.disabled ||
+    props.dirty ||
+    checking.value
+  )
+    return
+  checking.value = true
   try {
     const { items } = await game.recovery()
     if (revision !== current) return
@@ -59,37 +108,10 @@ async function checkTeam() {
   }
 }
 
-const player = ref<HTMLElement>()
-const position = ref<'counter' | 'walking' | 'pc'>('counter')
-const pending = ref(false)
-
 async function openPc() {
-  const actor = player.value
-  if (!actor || pending.value || props.disabled) return
-  if (position.value === 'pc') {
-    emit('openPc')
-    return
-  }
-  pending.value = true
-  try {
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      actor.closest('.lobby-map')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-      // Finish entering from the lobby door before turning towards the PC.
-      await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
-      if (!actor.isConnected || props.disabled) return
-      position.value = 'walking'
-      await nextTick()
-      await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
-    }
-    if (!actor.isConnected || props.disabled) return
-    if (props.arriving) emit('arrived')
-    position.value = 'pc'
-    emit('openPc')
-  } finally {
-    pending.value = false
-  }
+  if (await walkTo('pc')) emit('openPc')
 }
-defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }) })
+defineExpose({ report, walking, focus: () => heading.value?.focus({ preventScroll: true }) })
 </script>
 <template>
   <div v-if="game.trainer" class="center-hub">
@@ -104,8 +126,9 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
           ref="player"
           aria-hidden="true"
           class="lobby-player"
-          :class="{ arriving: arriving && position === 'counter' }"
+          :class="{ arriving: arriving && position === 'lobby' && !walkingTo }"
           :data-position="position"
+          :data-walking-to="walkingTo"
           @animationend.self="arriving && emit('arrived')"
           ><i></i
         ></span>
@@ -114,7 +137,7 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
           class="care-access"
           aria-describedby="nurse-status"
           :disabled="disabled || dirty || !game.trainer.team.length"
-          :aria-disabled="pending || checking || undefined"
+          :aria-disabled="walking || checking || undefined"
           @click="checkTeam"
         >
           <span><HeartPulse :size="14" aria-hidden="true" />{{ t('adventure.care') }}</span>
@@ -123,7 +146,7 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
           type="button"
           class="pc-access"
           aria-haspopup="dialog"
-          :aria-disabled="pending || undefined"
+          :aria-disabled="walking || checking || undefined"
           :disabled="disabled"
           @click="openPc"
         >
@@ -270,8 +293,10 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
   background: url('/studio/trainer-walk.png') 50% 0/300% 100%;
   image-rendering: pixelated;
 }
-.lobby-player[data-position='pc'],
-.lobby-player[data-position='walking'] {
+.lobby-player[data-position='counter'] {
+  top: 47%;
+}
+.lobby-player[data-position='pc'] {
   left: 76.67%;
   top: 32%;
 }
@@ -357,27 +382,60 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
       background: white;
     }
   }
-  .lobby-player[data-position='walking'] {
-    animation: walk-to-pc 1.24s linear both;
+  .lobby-player[data-position='lobby'][data-walking-to='counter'] {
+    animation: approach-counter 0.34s linear both;
   }
-  .lobby-player[data-position='walking'] i {
+  .lobby-player[data-position='lobby'][data-walking-to='counter'] i {
+    animation: arrival-steps 0.34s steps(3);
+  }
+  @keyframes approach-counter {
+    to {
+      top: 47%;
+    }
+  }
+  /* The PC sits beside the desk. Use the same clear aisle in both directions. */
+  .lobby-player:is([data-walking-to='pc'], [data-position='pc'][data-walking-to]) {
+    --aisle: 47%;
+    --vertical-time: 0.29s;
+    --across-delay: 0s;
+    --vertical-delay: 0.76s;
+    animation:
+      cross-aisle 0.76s linear var(--across-delay) both,
+      approach-pc var(--vertical-time) linear var(--vertical-delay) both;
+  }
+  .lobby-player[data-position='lobby'][data-walking-to='pc'] {
+    --aisle: 57%;
+    --vertical-time: 0.48s;
+  }
+  .lobby-player[data-position='pc'][data-walking-to] {
+    --across-delay: var(--vertical-time);
+    --vertical-delay: 0s;
+    animation-direction: reverse;
+  }
+  .lobby-player:is([data-walking-to='pc'], [data-position='pc'][data-walking-to]) i {
     background-image: url('/studio/trainer-pc-walk.png');
     background-size: 300% 200%;
+    background-position-y: 100%;
     animation:
       pc-stride 0.32s steps(3) infinite,
-      pc-turn 1.24s step-end both;
+      face-sideways 0.76s linear var(--across-delay);
   }
-  @keyframes walk-to-pc {
-    0% {
+  .lobby-player[data-position='pc'][data-walking-to] i {
+    transform: scaleX(-1);
+  }
+  @keyframes cross-aisle {
+    from {
       left: 50%;
-      top: 57%;
     }
-    62% {
+    to {
       left: 76.67%;
-      top: 57%;
     }
-    100% {
-      left: 76.67%;
+  }
+  @keyframes approach-pc {
+    from {
+      top: var(--aisle);
+    }
+    to {
       top: 32%;
     }
   }
@@ -389,13 +447,10 @@ defineExpose({ report, focus: () => heading.value?.focus({ preventScroll: true }
       background-position-x: 150%;
     }
   }
-  @keyframes pc-turn {
-    0% {
+  @keyframes face-sideways {
+    from,
+    to {
       background-position-y: 0%;
-    }
-    62%,
-    100% {
-      background-position-y: 100%;
     }
   }
   .lobby-player.arriving {
