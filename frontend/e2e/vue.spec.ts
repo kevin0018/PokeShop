@@ -6,7 +6,7 @@ test('catalog pages, forms, cart reload and network recovery', async ({ page }) 
   await expect(page.getByRole('article')).toHaveCount(1)
   await page.getByRole('button', { name: 'Añadir Pikachu al carrito', exact: true }).click()
   await page.getByRole('searchbox').fill('')
-  await expect(page.getByRole('article')).toHaveCount(24)
+  await expect(page.getByRole('article')).toHaveCount(3)
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click()
   await expect(page).toHaveURL(/page=2/)
   await page.getByRole('button', { name: /^Filtros/ }).click()
@@ -75,7 +75,7 @@ for (const locale of ['es', 'en'])
         await page.setViewportSize({ width, height: 900 })
         for (const [name, path, selector, count] of [
           ['home', '/', '.hero-starter img', 3],
-          ['catalog', '/catalogo', '.pokemon-card', 24],
+          ['catalog', '/catalogo', '.pokemon-card', 3],
           ['detail', '/pokemon/10100', '.stats-trigger', 1],
           ['cart', '/carrito', '.recommendations .pokemon-card', 4],
         ] as const) {
@@ -122,7 +122,7 @@ test('draft cancel, region apply, height order and stats interactions', async ({
   await expect(page).toHaveURL(/region=alola/)
   await expect(page).toHaveURL(/sort=height_desc/)
   await expect(page).not.toHaveURL(/page=2/)
-  const response = await page.request.get('/api/v1/pokemon?region=alola&sort=height_desc&limit=24')
+  const response = await page.request.get('/api/v1/pokemon?region=alola&sort=height_desc&limit=3')
   const { items } = await response.json()
   await expect(page.locator('.catalog-grid .pokemon-card')).toHaveCount(items.length)
   const ids = await page
@@ -201,40 +201,56 @@ test('touch statistics and timed cart notice', async ({ browser }) => {
   await context.close()
 })
 
-test('catalog grids of different sizes keep order without overlapping cards', async ({ page }) => {
+test('atlas plates keep the server order without overlapping or skipping entries', async ({
+  page,
+}) => {
   const response = await page.request.get('/api/v1/pokemon?limit=7')
   const { items } = await response.json()
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     for (const count of [1, 2, 3, 4, 5, 6, 7]) {
-      await page.route('**/api/v1/pokemon?**', (r) =>
-        r.fulfill({ json: { items: items.slice(0, count), total: count } }),
-      )
+      await page.route('**/api/v1/pokemon?**', (r) => {
+        const params = new URL(r.request().url()).searchParams
+        const start = Number(params.get('offset'))
+        const limit = Number(params.get('limit'))
+        return r.fulfill({
+          json: { items: items.slice(0, count).slice(start, start + limit), total: count },
+        })
+      })
       await page.goto('/catalogo')
-      await expect(page.locator('.catalog-grid .pokemon-card')).toHaveCount(count)
-      const ids = await page
-        .locator('.catalog-grid .card-art')
-        .evaluateAll((links) => links.map((l) => Number(l.getAttribute('href')?.split('/').pop())))
-      expect(ids).toEqual(items.slice(0, count).map((p: { id: number }) => p.id))
-      const rects = await page.locator('.catalog-grid .pokemon-card').evaluateAll((cards) =>
-        cards.map((c) => {
-          const r = c.getBoundingClientRect()
-          return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, height: r.height }
-        }),
-      )
-      for (let i = 0; i < rects.length; i++) {
-        expect(rects[i]!.height).toBeLessThanOrEqual(417)
-        for (let j = i + 1; j < rects.length; j++)
-          expect(
-            rects[i]!.right <= rects[j]!.x ||
-              rects[j]!.right <= rects[i]!.x ||
-              rects[i]!.bottom <= rects[j]!.y ||
-              rects[j]!.bottom <= rects[i]!.y,
-          ).toBe(true)
+      const ids: number[] = []
+      async function checkPlate(offset: number) {
+        const entries = page.locator('.catalog-grid .pokemon-card')
+        await expect(entries).toHaveCount(Math.min(3, count - offset))
+        const links = entries.locator('.card-art')
+        await expect(links.first()).toHaveAttribute('href', '/pokemon/' + items[offset].id)
+        ids.push(
+          ...(await links.evaluateAll((links) =>
+            links.map((l) => Number(l.getAttribute('href')?.split('/').pop())),
+          )),
+        )
+        const rects = await entries.evaluateAll((cards) =>
+          cards.map((c) => c.getBoundingClientRect().toJSON()),
+        )
+        for (let i = 0; i < rects.length; i++) {
+          const a = rects[i]!
+          expect(a.x).toBeGreaterThanOrEqual(0)
+          expect(a.right).toBeLessThanOrEqual(width)
+          for (const b of rects.slice(i + 1))
+            expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y).toBe(
+              true,
+            )
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        )
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      )
+      await checkPlate(0)
+      for (let offset = 3; offset < count; offset += 3) {
+        await page.getByRole('button', { name: 'Siguiente', exact: true }).click()
+        await checkPlate(offset)
+      }
+      expect(ids).toEqual(items.slice(0, count).map((p: { id: number }) => p.id))
       await page.unroute('**/api/v1/pokemon?**')
     }
   }

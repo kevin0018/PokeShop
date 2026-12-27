@@ -1,9 +1,14 @@
 import type en from './en'
 export default {
   guide: {
+    atlas: 'Atlas Pokémon',
+    atlasRegion: 'Atlas de {region}',
+    plate: 'Lámina',
+    unavailable: 'No jugable',
+    goToPage: 'Ir a la página',
+    range: '{first}–{last} de {total} Pokémon',
     demo: 'Demo · Precios ficticios',
     affordable: 'Con mi saldo',
-    preview: 'Ver {name} en pantalla',
     habitat: 'Hábitat',
     anyHabitat: 'Todos los hábitats',
     priceOrder: 'Ordenar por precio',

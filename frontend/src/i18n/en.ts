@@ -1,8 +1,13 @@
 export default {
   guide: {
+    atlas: 'Pokémon Atlas',
+    atlasRegion: '{region} Atlas',
+    plate: 'Plate',
+    unavailable: 'Unavailable',
+    goToPage: 'Go to page',
+    range: '{first}–{last} of {total} Pokémon',
     demo: 'Demo · Fictional prices',
     affordable: 'Within budget',
-    preview: 'Show {name} on screen',
     habitat: 'Habitat',
     anyHabitat: 'All habitats',
     priceOrder: 'Sort by price',
@@ -153,7 +158,7 @@ export default {
   favorites: 'Find your favorite',
   collection: 'Pokémon collection',
   search: 'Search Pokémon',
-  searchPlaceholder: 'Name or Pokédex number',
+  searchPlaceholder: 'Name or number',
   filterType: 'Filter by type',
   allTypes: 'All types',
   sort: 'Sort Pokémon',

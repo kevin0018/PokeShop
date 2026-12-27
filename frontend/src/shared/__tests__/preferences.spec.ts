@@ -33,10 +33,10 @@ beforeEach(() => {
   localStorage.clear()
   i18n.global.locale.value = 'es'
   systemChange = () => {}
-  vi.stubGlobal('matchMedia', () => ({
+  vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
     addEventListener: (_event: string, handler: typeof systemChange) => {
-      systemChange = handler
+      if (query.includes('prefers-color-scheme')) systemChange = handler
     },
     removeEventListener: vi.fn(),
   }))
@@ -66,7 +66,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function start(path = '/') {
+async function start(path = '/catalogo') {
   pinia = createPinia()
   const router = createRouter({
     history: createMemoryHistory(),
@@ -100,9 +100,7 @@ describe('appearance and language integration', () => {
     const router = await start()
     await language('en')
     expect(wrapper.text()).toContain('Catalog')
-    expect(wrapper.get('input[type="search"]').attributes('placeholder')).toBe(
-      'Name or Pokédex number',
-    )
+    expect(wrapper.get('input[type="search"]').attributes('placeholder')).toBe('Name or number')
     expect(wrapper.text()).toContain('Grass')
     await wrapper.get('button[aria-label="Add Bulbasaur to cart"]').trigger('click')
     expect(wrapper.get('.cart-notice').text()).toContain('Bulbasaur added to cart (1 unit).')

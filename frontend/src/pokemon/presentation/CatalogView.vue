@@ -4,12 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   Search,
-  ArrowLeft,
-  ArrowRight,
+  MapPin,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Coins,
   ShoppingBag,
   UsersRound,
   Flame,
@@ -18,7 +16,9 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import CatalogFilters from './CatalogFilters.vue'
-import CatalogBroadcast from './CatalogBroadcast.vue'
+import TrainerShelves from './TrainerShelves.vue'
+import VisitorAtlas from './VisitorAtlas.vue'
+import CatalogPager from './CatalogPager.vue'
 import { request } from '../infrastructure/httpPokemonRepository'
 import { useCatalogStore } from '../application/catalogStore'
 import { useAdventureStore } from '@/adventure/store'
@@ -33,7 +33,7 @@ const featuredTypes = [
   { type: 'agua', icon: Droplets },
   { type: 'electrico', icon: Zap },
 ]
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const game = useAdventureStore()
 const cart = useCartStore()
 const route = useRoute()
@@ -48,10 +48,44 @@ const metadata = ref<{
   generations: number[]
   regions?: { id: string; names: Record<string, string> }[]
 }>({ types: [], generations: [] })
-const pageSize = 24
-const page = computed(() => Math.max(1, Number(route.query.page) || 1))
-const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const narrowScreen = window.matchMedia?.('(max-width: 700px)')
+const narrow = ref(narrowScreen?.matches ?? false)
+const pageSize = computed(() => (game.trainer ? (narrow.value ? 6 : 12) : 3))
+const page = computed(() => {
+  const n = Number(route.query.page)
+  return Number.isSafeInteger(n) && n > 0 && n <= 1_000_000 ? n : 1
+})
+const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
+const selected = computed(
+  () => items.value.find((p) => p.id === catalog.previewId) ?? items.value[0],
+)
+const pager = computed(() => ({
+  page: page.value,
+  pages: pages.value,
+  pageSize: pageSize.value,
+  total: total.value,
+  shelves: !!game.trainer,
+}))
+function go(destination: number, replace = false) {
+  const query = { ...route.query, page: destination === 1 ? undefined : String(destination) }
+  return replace ? router.replace({ query }) : router.push({ query })
+}
+// Preserve the selected shelf position when folding two rows from six to three columns.
+function resize(event: MediaQueryListEvent) {
+  const index = selected.value ? items.value.indexOf(selected.value) : 0
+  const ordinal = (page.value - 1) * pageSize.value + index
+  narrow.value = event.matches
+  if (game.trainer && !loading.value && items.value.length) {
+    const next = Math.floor(ordinal / pageSize.value) + 1
+    if (next !== page.value) void go(next, true)
+  }
+}
+narrowScreen?.addEventListener('change', resize)
+onUnmounted(() => narrowScreen?.removeEventListener('change', resize))
 const value = (key: string) => String(route.query[key] || '')
+const region = computed(
+  () => metadata.value.regions?.find((r) => r.id === value('region'))?.names[locale.value],
+)
 const playable = computed(() => game.trainer && value('playable') !== 'false')
 const budget = computed(() =>
   playable.value && value('affordable') === 'true' ? game.trainer?.credits : undefined,
@@ -71,10 +105,11 @@ function change(key: string, val: string) {
 
 type CatalogPage = { items: Pokemon[]; total: number }
 async function fetchPage(params: URLSearchParams, signal: AbortSignal) {
-  const offset = (page.value - 1) * pageSize
+  const limit = pageSize.value
+  const offset = (page.value - 1) * limit
   const credits = budget.value
   if (credits == null) {
-    params.set('limit', String(pageSize))
+    params.set('limit', String(limit))
     params.set('offset', String(offset))
     return request<CatalogPage>(`?${params}`, signal)
   }
@@ -92,12 +127,13 @@ async function fetchPage(params: URLSearchParams, signal: AbortSignal) {
     matches.push(...result.items.filter((p) => allowed.has(p.id)))
     if (start + 100 >= result.total || !result.items.length || signal.aborted) break
   }
-  return { items: matches.slice(offset, offset + pageSize), total: matches.length }
+  return { items: matches.slice(offset, offset + limit), total: matches.length }
 }
 
 let controller: AbortController | undefined
 async function load() {
-  if (route.path === '/catalogo') catalog.catalogLocation = route.fullPath
+  if (route.path !== '/catalogo') return
+  catalog.catalogLocation = route.fullPath
   controller?.abort()
   controller = new AbortController()
   const current = controller
@@ -117,17 +153,28 @@ async function load() {
     items.value = result.items
     total.value = result.total
     catalog.remember(result.items)
-    if (page.value > pages.value)
-      await router.replace({ query: { ...route.query, page: String(pages.value) } })
+    if (page.value > pages.value) await go(pages.value, true)
+    else catalog.previewId = game.trainer ? selected.value?.id : undefined
   } catch {
     if (!current.signal.aborted) error.value = true
   } finally {
     if (!current.signal.aborted) loading.value = false
   }
 }
-watch([() => route.query, () => game.loading, () => Boolean(game.trainer), budget], load, {
-  immediate: true,
-})
+// A new search starts at the first result. Resizing can change only the page number.
+watch(
+  () => JSON.stringify({ ...route.query, page: undefined }),
+  () => {
+    if (route.path === '/catalogo') catalog.previewId = undefined
+  },
+)
+watch(
+  [() => route.query, () => game.loading, () => game.trainer?.username, pageSize, budget],
+  load,
+  {
+    immediate: true,
+  },
+)
 onUnmounted(() => controller?.abort())
 request<typeof metadata.value>('/metadata')
   .then((result) => (metadata.value = result))
@@ -135,120 +182,130 @@ request<typeof metadata.value>('/metadata')
 </script>
 
 <template>
-  <section class="catalog-section shop-scene">
-    <header class="shop-front">
-      <h1>{{ t('catalog') }}</h1>
-      <div v-if="game.trainer" class="catalog-trainer">
-        <Coins :size="18" aria-hidden="true" />
-        <strong>{{ t('adventure.credits', { amount: game.trainer.credits }) }}</strong>
-      </div>
-      <span v-else class="catalog-demo">{{ t('guide.demo') }}</span>
-      <div class="shop-links">
-        <RouterLink v-if="game.trainer" to="/aventura?tab=team"
-          ><UsersRound :size="17" aria-hidden="true" />{{ t('adventure.teamTab') }}</RouterLink
-        >
-        <RouterLink to="/carrito"
-          ><ShoppingBag :size="18" aria-hidden="true" />{{
-            t('viewCart', { count: cart.count })
-          }}</RouterLink
-        >
-      </div>
-    </header>
-    <div v-if="game.trainer && game.error" class="state-box" role="alert">
-      {{ t(`adventure.errors.${game.error}`) }}
-    </div>
-    <div class="catalog-tools">
-      <label class="search-field">
-        <Search :size="18" aria-hidden="true" /><span class="sr-only">{{ t('search') }}</span>
-        <input
-          :value="value('q')"
-          type="search"
-          :placeholder="t('searchPlaceholder')"
-          maxlength="100"
-          @input="change('q', ($event.target as HTMLInputElement).value)"
-        />
-      </label>
-      <CatalogFilters :metadata="metadata" />
-      <div class="channel-types" role="group" :aria-label="t('guide.types')">
-        <button
-          v-for="{ type, icon } in featuredTypes"
-          :key="type"
-          type="button"
-          class="pokemon-palette"
-          :data-type="type"
-          :aria-pressed="value('type') === type"
-          @click="change('type', value('type') === type ? '' : type)"
-        >
-          <component :is="icon" :size="16" aria-hidden="true" />{{ typeName(type) }}
-        </button>
-      </div>
-    </div>
-    <div v-if="game.trainer" class="shop-playable">
-      <label>
-        <input
-          type="checkbox"
-          :aria-label="t('adventure.onlyPlayable')"
-          :checked="!!playable"
-          @change="change('playable', ($event.target as HTMLInputElement).checked ? '' : 'false')"
-        />
-        <span>{{ t('adventure.onlyPlayable') }}</span>
-        <span>{{ t('guide.playable') }}</span>
-      </label>
-      <label v-if="playable">
-        <input
-          type="checkbox"
-          :checked="budget != null"
-          @change="change('affordable', ($event.target as HTMLInputElement).checked ? 'true' : '')"
-        />
-        {{ t('guide.affordable') }}
-      </label>
-    </div>
-    <p v-if="loading" role="status" class="state-box">{{ t('loadingCatalog') }}</p>
-    <div v-else-if="error" role="alert" class="state-box">
-      <p>{{ t('catalogError') }}</p>
-      <button class="button primary" @click="load">{{ t('retry') }}</button>
-    </div>
-    <template v-else>
-      <div class="results-bar">
-        <p role="status">{{ t('found', total) }}</p>
-        <button
-          v-if="Object.keys(route.query).some((key) => key !== 'page')"
-          class="text-button"
-          @click="router.replace({ query: {} })"
-        >
-          {{ t('clearFilters') }}
-        </button>
+  <p v-if="game.loading" role="status" class="state-box">{{ t('loadingCatalog') }}</p>
+  <section v-else class="shop-scene" :class="game.trainer ? 'mart-theme' : 'atlas-theme'">
+    <div v-if="game.trainer" class="mart-awning" aria-hidden="true"></div>
+    <div class="catalog-content">
+      <header class="catalog-cover">
+        <div class="catalog-masthead">
+          <h1>
+            {{
+              game.trainer
+                ? t('shopLabel')
+                : region
+                  ? t('guide.atlasRegion', { region })
+                  : t('guide.atlas')
+            }}
+          </h1>
+          <span v-if="game.trainer"
+            ><MapPin :size="15" aria-hidden="true" />{{ t('adventure.viridianCity') }}</span
+          >
+        </div>
+        <label class="catalog-search">
+          <Search :size="18" aria-hidden="true" /><span class="sr-only">{{ t('search') }}</span>
+          <input
+            type="search"
+            :value="value('q')"
+            :placeholder="t('searchPlaceholder')"
+            maxlength="100"
+            @input="change('q', ($event.target as HTMLInputElement).value)"
+          />
+        </label>
+        <CatalogFilters :metadata="metadata" />
+        <div v-if="!game.trainer" class="atlas-types" role="group" :aria-label="t('guide.types')">
+          <button
+            v-for="{ type, icon } in featuredTypes"
+            :key="type"
+            type="button"
+            :title="typeName(type)"
+            :aria-label="typeName(type)"
+            :data-type="type"
+            :aria-pressed="value('type') === type"
+            @click="change('type', value('type') === type ? '' : type)"
+          >
+            <component :is="icon" :size="17" aria-hidden="true" />
+          </button>
+        </div>
         <button
           class="price-order"
+          type="button"
           :title="priceOrder.label"
           :aria-label="priceOrder.label"
           @click="change('sort', priceOrder.next)"
         >
           {{ t('studio.price') }}<component :is="priceOrder.icon" :size="15" aria-hidden="true" />
         </button>
+        <div v-if="game.trainer" class="catalog-trainer">
+          <i class="shop-token" aria-hidden="true" />{{
+            t('adventure.credits', { amount: game.trainer.credits })
+          }}
+        </div>
+        <span v-else class="catalog-demo">{{ t('guide.demo') }}</span>
+        <div v-if="game.trainer" class="mart-controls">
+          <label>
+            <input
+              type="checkbox"
+              :aria-label="t('adventure.onlyPlayable')"
+              :checked="!!playable"
+              @change="
+                change('playable', ($event.target as HTMLInputElement).checked ? '' : 'false')
+              "
+            />
+            {{ t('guide.playable') }}
+          </label>
+          <label v-if="playable">
+            <input
+              type="checkbox"
+              :checked="budget != null"
+              @change="
+                change('affordable', ($event.target as HTMLInputElement).checked ? 'true' : '')
+              "
+            />
+            {{ t('guide.affordable') }}
+          </label>
+        </div>
+        <button
+          v-if="Object.keys(route.query).some((key) => key !== 'page')"
+          class="reset-catalog"
+          @click="router.replace({ query: {} })"
+        >
+          {{ t('clearFilters') }}
+        </button>
+      </header>
+      <div v-if="game.trainer && game.error" class="state-box" role="alert">
+        {{ t('adventure.errors.' + game.error) }}
       </div>
-      <CatalogBroadcast v-if="items.length" :items="items" />
-      <div v-else class="state-box">
+      <p v-if="loading" role="status" class="state-box">{{ t('loadingCatalog') }}</p>
+      <div v-else-if="error" role="alert" class="state-box">
+        <p>{{ t('catalogError') }}</p>
+        <button class="button primary" @click="load">{{ t('retry') }}</button>
+      </div>
+      <div v-else-if="!items.length" class="state-box" role="status">
         <h2>{{ t('noMatches') }}</h2>
         <p>{{ t('trySearch') }}</p>
       </div>
-      <nav v-if="pages > 1" class="pagination" :aria-label="t('pagination')">
-        <button
-          class="button secondary"
-          :disabled="page <= 1"
-          @click="router.push({ query: { ...route.query, page: String(page - 1) } })"
+      <TrainerShelves
+        v-else-if="game.trainer && selected"
+        :items="items"
+        :selected="selected"
+        @select="catalog.previewId = $event"
+      >
+        <template #pagination><CatalogPager v-bind="pager" @go="go" /></template>
+      </TrainerShelves>
+      <template v-else>
+        <VisitorAtlas :items="items" :total="total" />
+        <CatalogPager v-bind="pager" @go="go" />
+      </template>
+      <div class="shop-links">
+        <RouterLink v-if="game.trainer" to="/aventura?tab=team"
+          ><UsersRound :size="17" aria-hidden="true" />{{ t('adventure.teamTab') }}</RouterLink
         >
-          <ArrowLeft :size="16" />{{ t('previous') }}
-        </button>
-        <span>{{ t('pageOf', { page, pages }) }}</span>
-        <button
-          class="button secondary"
-          :disabled="page >= pages"
-          @click="router.push({ query: { ...route.query, page: String(page + 1) } })"
+        <RouterLink to="/carrito"
+          ><ShoppingBag :size="17" aria-hidden="true" />{{
+            t('viewCart', { count: cart.count })
+          }}</RouterLink
         >
-          {{ t('next') }}<ArrowRight :size="16" />
-        </button>
-      </nav>
-    </template>
+      </div>
+    </div>
   </section>
 </template>
