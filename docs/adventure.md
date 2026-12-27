@@ -28,13 +28,15 @@ Set `ALLOWED_ORIGINS` to the exact public frontend origin(s), including the HTTP
 
 ## Rules and economy
 
-Gyms use square cards in three desktop columns or two mobile columns. Hover, keyboard focus or tapping a card opens its details and challenge action; Escape or clicking outside closes the panel. Collection sale buttons show only “Sell”; the exact refund appears in the confirmation dialog.
+In **Gyms**, focus a city to inspect its leader. Select an unlocked city to battle. Open **Battle replays** to choose a finished battle, step through its turns or start and pause playback.
 
-- Purchases reuse `/catalogo`, its existing cards, search, filters, pagination and detail views. Signed-in trainers see server-priced credits and add Pokémon to the existing cart and confirm the whole purchase there. The catalog initially filters to the 26 Kanto Pokémon currently supported in battle; turning off the playable filter shows the full catalog and marks unsupported Pokémon. Price ordering uses credit prices. The anonymous demonstration keeps its euro cart. There is one copy of each species per trainer, no trading, evolution or real payments.
+- Purchases reuse `/catalogo`, its existing cards, search, filters, pagination and detail views. Signed-in trainers see server-priced credits and add Pokémon to the existing cart and confirm the whole purchase there. The catalog initially filters to the 26 Kanto Pokémon currently supported in battle; turning off the playable filter shows the full catalog and marks unsupported Pokémon. Price ordering uses credit prices. The anonymous demonstration keeps its euro cart. There is one copy of each species per trainer, no trading or real payments.
 - Credit price is `100 + 2 × max(0, sum(base stats) − 250)`, rounded to the nearest ten, with a minimum of 100. This is independent of the catalog's euro demonstration prices and shared fictional stock. It is an initial balancing policy, not a competitive valuation.
-- Trainer Pokémon use level 50. Gym levels are 28, 34, 38, 42, 46 and 50. Teams and four-move loadouts are defined in `backend/src/adventure/content.py`.
+- Apply migration `005` before updating the API. New and existing companions start at level 50. Every win, including practice, adds one level to the battle roster up to 56. New levels take effect in the next battle. Losses and withdrawals grant no levels. Gym levels remain 28, 34, 38, 42, 46 and 50.
+- Save the team and open **My team → Evolutions**. The three starter families can evolve at levels 51 and 53. At 52 Pikachu can become Raichu and Eevee can become Vaporeon, Jolteon or Flareon. Evolution is optional, permanent and free. It keeps the level, team slot and original sale value. The server rejects duplicate species and changes during battle.
 - Implemented: physical/special damage, STAB, modern type effectiveness (including dual types/immunity), speed, move priority, accuracy, PP, switching and Struggle with recoil. Equal speed/priority uses a server-side random tie-break. Opponents choose the move with the greatest estimated damage adjusted for accuracy.
-- This is a simplified ruleset: passive abilities, critical hits, statuses, stat stages, items, IVs/EVs, secondary move effects and exact historical generation rules are not implemented. Low Kick has fixed power 50; draining moves do not heal and Swift follows the simplified accuracy system. The UI explains these limits before play.
+- Moves show effect chances. Only damaging hits against surviving, unaffected targets can inflict a condition. Poison removes 1/8 of max HP at turn end. Burn removes 1/16 and halves physical damage dealt. Both ticks round down with a minimum of 1. Paralysis halves speed and has a 25% chance to prevent an attack without spending PP. Poison and Steel types cannot be poisoned, Fire types cannot burn and Electric types cannot be paralyzed.
+- Conditions persist on the bench without dealing damage and clear at the next battle. Mega Drain heals half the damage actually dealt, at least 1 on a damaging hit and capped at max HP. Passive abilities, items and critical hits are outside this ruleset. Move probabilities and teams live in `backend/src/adventure/content.py`.
 - Fainted Pokémon are replaced by the next healthy member in team order. Switching voluntarily spends the turn. All-PP exhaustion permits Struggle. A simultaneous wipe is a trainer loss.
 - Gyms unlock sequentially. First victories grant a medal and 150/200/250/300/350/400 credits respectively. Rematches are free practice and grant no additional credits. The unique medal constraint prevents repeated reward claims.
 
@@ -56,13 +58,15 @@ The browser renders ordered server events and the final authoritative state. If 
 
 The turn indicator opens a battle history grouped by resolved turn, with the player or gym leader identified for each action. The server stores this history in the battle snapshot, so reloads preserve it and rejected duplicate turns do not add entries. Existing snapshots can recover their last stored turn; earlier overwritten events cannot be reconstructed.
 
+Under `/api/v1/adventure`, `POST /evolutions` accepts `pokemon_id` and `target_id`. Turn revisions protect level gains and the trainer lock serializes evolution with checkout and sales. `GET /battles` lists ten of the signed-in trainer’s completed battles per page. Pass the last ID as `before` to fetch older results. `GET /battles/{id}` supplies the recorded events for playback without rolling again or granting rewards. Existing snapshots retain their original moves. Incomplete recordings show only the available events.
+
 Verified locally on 2026-10-03: 25 adventure tests, 22 existing backend regression tests, 19 frontend unit tests passed. The 33-test catalog/cart Chrome suite passed during the redesign, and targeted checks plus the complete adventure journey were repeated after the latest UI changes. Type checking, ESLint, production build and Ruff passed. Browser coverage includes registration, purchases, team persistence, battle reload, language changes, 320/375/414/768/1280 px layouts, first victory and unlocking, logout/login, and a committed attack whose response is deliberately lost and recovered without replay. A seeded test using imported Kanto base stats verifies an affordable route through all six gyms; this demonstrates feasibility, not comprehensive game balance.
 
 Run API tests against a separately created, migrated database whose name starts with `adventure_test`. The suite truncates adventure tables and writes biological fixtures there; never point it at a real catalog database.
 
 ```sh
 # Configure POSTGRES_DB=adventure_test_<suffix> in the test process only.
-python -m unittest tests.test_adventure -v
+python -m unittest tests.test_adventure tests.test_effects -v
 ```
 
 The browser integration test also requires a disposable database and a new invitation:
