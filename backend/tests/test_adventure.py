@@ -8,6 +8,7 @@ import unittest
 import uuid
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -45,6 +46,15 @@ def sample(pokemon_id=1, types=None):
                 "speed",
             ]
         },
+    }
+
+
+def evolution(source, target, cost):
+    return {
+        "pokemon_id": source,
+        "target_id": target,
+        "cost": cost,
+        "request_id": str(uuid.uuid4()),
     }
 
 
@@ -457,6 +467,56 @@ class AdventureAPITests(unittest.TestCase):
                 422,
             )
 
+    def test_recovery_requires_authentication_and_accepts_an_empty_team(self):
+        path = "/api/v1/adventure/recovery"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.sign_in()
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(response.json(), {"items": []})
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), self.me)
+
+    def test_recovery_previews_the_next_lineup_without_touching_battles(self):
+        self.setup_team()
+        previous = self.win_training_battle()
+        self.post("purchases", {"pokemon_id": 7})
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [7, 1]}, headers=self.headers
+        )
+        before = self.client.get("/api/v1/adventure/me").json()
+        path = "/api/v1/adventure/recovery"
+        preview = self.client.get(path).json()
+        self.assertEqual(self.client.get(path).json(), preview)
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), before)
+        self.assertEqual(
+            self.client.get(f'/api/v1/adventure/battles/{previous["id"]}').json(),
+            previous,
+        )
+
+        battle = self.post("battles", {"gym_id": 1}).json()
+        self.assertEqual([p["level"] for p in battle["player"]], [50, 51])
+        self.assertEqual([item["id"] for item in preview["items"]], [7, 1])
+        for item, player in zip(preview["items"], battle["player"], strict=True):
+            pp = sum(m["max_pp"] for m in player["moves"])
+            self.assertEqual(
+                item,
+                {
+                    "id": player["id"],
+                    "hp": player["max_hp"],
+                    "max_hp": player["max_hp"],
+                    "pp": pp,
+                    "max_pp": pp,
+                    "condition": None,
+                },
+            )
+        blocked = self.client.get(path)
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()["detail"], "battleInProgress")
+        self.assertEqual(
+            self.client.get(f'/api/v1/adventure/battles/{battle["id"]}').json(), battle
+        )
+
     def test_battle_snapshot_revision_and_resume(self):
         self.setup_team()
         battle = self.post("battles", {"gym_id": 1}).json()
@@ -492,6 +552,33 @@ class AdventureAPITests(unittest.TestCase):
             "surrendered",
         )
 
+    def test_condition_is_recorded_once_and_cleared_for_the_next_battle(self):
+        self.setup_team()
+        battle = self.post("battles", {"gym_id": 1}).json()
+        path = f'battles/{battle["id"]}/turns'
+        action = {
+            "revision": 0,
+            "kind": "move",
+            "move": "sludge-bomb",
+            "condition": "burn",
+        }
+        with patch("src.adventure.battle.random.SystemRandom") as source:
+            source.return_value.random.return_value = 0.5
+            source.return_value.randint.return_value = 1
+            result = self.post(path, action).json()
+            source.reset_mock()
+            self.assertEqual(self.post(path, action).status_code, 409)
+            source.assert_not_called()
+        self.assertEqual(result["opponent"][0]["condition"], "poison")
+        self.assertEqual(result["events"][-1]["kind"], "residual")
+        self.assertEqual(result["events"][-1]["hp"], result["opponent"][0]["hp"])
+        self.post(path, {"revision": 1, "kind": "surrender"})
+        next_battle = self.post("battles", {"gym_id": 1}).json()
+        self.assertIsNone(next_battle["opponent"][0]["condition"])
+        replay = self.client.get(f'/api/v1/adventure/battles/{battle["id"]}').json()
+        self.assertEqual(replay["history"][0]["events"], result["events"])
+        self.assertEqual(len(replay["history"]), 2)
+
     def test_first_victory_awards_once_and_unlocks_next_gym(self):
         self.setup_team()
 
@@ -525,6 +612,190 @@ class AdventureAPITests(unittest.TestCase):
         self.assertEqual(me["medals"], [1])
         self.assertEqual(self.post("battles", {"gym_id": 2}).status_code, 201)
 
+    def win_training_battle(self):
+        battle = self.post("battles", {"gym_id": 1}).json()
+        path = f'battles/{battle["id"]}/turns'
+        action = {"revision": 0, "kind": "move", "move": "vine-whip"}
+        self.assertEqual(self.post(path, action).json()["status"], "active")
+        action["revision"] = 1
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            responses = list(pool.map(lambda _: self.post(path, action), range(2)))
+        self.assertEqual(sorted(r.status_code for r in responses), [200, 409])
+        battle = next(r.json() for r in responses if r.status_code == 200)
+        self.assertEqual(battle["status"], "won")
+        return battle
+
+    def test_training_is_atomic_capped_and_does_not_repeat_medal_credits(self):
+        self.setup_team()
+        self.post("purchases", {"pokemon_id": 7})
+        for i in range(7):
+            battle = self.win_training_battle()
+            self.assertEqual(battle["reward"], 150 if not i else 0)
+            self.assertEqual(battle["player"][0]["level"], min(50 + i, 56))
+            self.assertEqual(
+                battle["level_ups"], [{"id": 1, "level": 51 + i}] if i < 6 else []
+            )
+        me = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual([p["level"] for p in me["collection"]], [56, 50])
+        self.assertEqual(me["credits"], 750)
+
+    def test_evolution_keeps_position_refund_and_original_receipts(self):
+        self.sign_in()
+        purchase = {"ids": [7, 1], "request_id": str(uuid.uuid4())}
+        receipt = self.post("checkout", purchase).json()
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [1, 7]}, headers=self.headers
+        )
+        request = dict(evolution(1, 2, 50), level=56, credits=99999)
+        self.assertEqual(self.post("evolutions", request).status_code, 422)
+        self.assertEqual(
+            self.post("evolutions", dict(request, pokemon_id=4)).status_code, 404
+        )
+
+        async def change_target_price():
+            async with self.db.begin() as conn:
+                await conn.execute(
+                    text(
+                        "UPDATE pokemon SET data=jsonb_set(data,'{stats,hp}','90') WHERE id=2"
+                    )
+                )
+
+        self.run_async(change_target_price())
+        self.win_training_battle()
+        self.assertEqual(
+            self.post("evolutions", dict(request, target_id=3)).status_code, 422
+        )
+        battle = self.post("battles", {"gym_id": 1}).json()
+        self.assertEqual(self.post("evolutions", request).status_code, 409)
+        self.post(f'battles/{battle["id"]}/turns', {"kind": "surrender", "revision": 0})
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            responses = list(
+                pool.map(lambda _: self.post("evolutions", request), range(2))
+            )
+        self.assertEqual([r.status_code for r in responses], [200, 200])
+        self.assertEqual([r.json() for r in responses], [{"ok": True, "cost": 50}] * 2)
+        self.assertEqual(self.post("evolutions", evolution(1, 2, 50)).status_code, 404)
+        self.assertEqual(self.post("checkout", purchase).json(), receipt)
+        me = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual(me["team"], [2, 7])
+        member = next(p for p in me["collection"] if p["id"] == 2)
+        self.assertEqual(member["level"], 51)
+        self.assertEqual((member["price"], member["sale_price"]), (280, 100))
+        self.assertEqual(
+            member["evolutions"], [{"id": 3, "level": 53, "cost": 150, "ready": False}]
+        )
+        self.assertEqual(me["credits"], 700)
+        self.assertEqual(self.post("purchases", {"pokemon_id": 8}).status_code, 200)
+        self.assertEqual(self.post("evolutions", evolution(7, 8, 50)).status_code, 409)
+        sale = {"pokemon_id": 2, "request_id": str(uuid.uuid4())}
+        for _ in range(2):
+            self.assertEqual(self.post("sales", sale).json()["refund"], 100)
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json()["credits"], 600)
+        self.assertEqual(self.post("purchases", {"pokemon_id": 1}).status_code, 200)
+        before = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual(self.post("evolutions", request).json(), responses[0].json())
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), before)
+
+    def test_evolution_requires_price_confirmation_and_binds_the_receipt(self):
+        self.setup_team()
+        self.win_training_battle()
+        before = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual(
+            before["collection"][0]["evolutions"],
+            [{"id": 2, "level": 51, "cost": 50, "ready": True}],
+        )
+        request = evolution(1, 2, 50)
+        for field in ("cost", "request_id"):
+            incomplete = request.copy()
+            del incomplete[field]
+            self.assertEqual(self.post("evolutions", incomplete).status_code, 422)
+        for cost in (1, 100):
+            stale = self.post("evolutions", dict(request, cost=cost))
+            self.assertEqual(stale.status_code, 409)
+            self.assertEqual(stale.json()["detail"], "evolutionPriceChanged")
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), before)
+        self.assertEqual(
+            self.post("evolutions", request).json(), {"ok": True, "cost": 50}
+        )
+        for path, body in [
+            ("evolutions", dict(request, cost=100)),
+            ("evolutions", dict(request, target_id=3)),
+            ("sales", {"pokemon_id": 2, "request_id": request["request_id"]}),
+            ("checkout", {"ids": [1, 2], "request_id": request["request_id"]}),
+        ]:
+            response = self.post(path, body)
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.json()["detail"], "invalidTransaction")
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json()["credits"], 900)
+
+    def test_evolutions_compete_for_credits_without_changing_eligibility(self):
+        self.setup_team()
+        self.post("checkout", {"ids": [4, 7, 25, 133], "request_id": str(uuid.uuid4())})
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [1, 25, 133]}, headers=self.headers
+        )
+        self.win_training_battle()
+        self.win_training_battle()
+        requests = [evolution(25, 26, 100), evolution(133, 134, 100)]
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            responses = list(
+                pool.map(lambda body: self.post("evolutions", body), requests)
+            )
+        self.assertEqual(sorted(r.status_code for r in responses), [200, 409])
+        loser = next(i for i, r in enumerate(responses) if r.status_code == 409)
+        self.assertEqual(responses[loser].json()["detail"], "notEnoughEvolutionCredits")
+        me = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual(me["credits"], 50)
+        self.assertEqual(me["team"], [1, 25, 134] if loser == 0 else [1, 26, 133])
+        source = requests[loser]["pokemon_id"]
+        member = next(p for p in me["collection"] if p["id"] == source)
+        self.assertTrue(member["evolutions"])
+        for option in member["evolutions"]:
+            self.assertTrue(option["ready"])
+            self.assertEqual(option["cost"], 100)
+        self.assertEqual(self.post("evolutions", requests[loser]).status_code, 409)
+        self.assertEqual(self.client.get("/api/v1/adventure/me").json(), me)
+
+    def test_final_evolution_uses_exact_balance_and_preserves_a_benched_companion(self):
+        self.setup_team()
+        self.post("checkout", {"ids": [2, 4, 7, 25], "request_id": str(uuid.uuid4())})
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [1, 2]}, headers=self.headers
+        )
+        for _ in range(3):
+            self.win_training_battle()
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [1]}, headers=self.headers
+        )
+        result = self.post("evolutions", evolution(2, 3, 150))
+        self.assertEqual(result.json(), {"ok": True, "cost": 150})
+        me = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual((me["team"], me["credits"]), ([1], 0))
+        member = next(p for p in me["collection"] if p["id"] == 3)
+        self.assertEqual((member["level"], member["sale_price"]), (53, 100))
+
+    def test_branching_evolution_competes_with_checkout_for_one_species(self):
+        self.setup_team()
+        self.post("purchases", {"pokemon_id": 133})
+        self.client.put(
+            "/api/v1/adventure/team", json={"ids": [1, 133]}, headers=self.headers
+        )
+        self.win_training_battle()
+        self.win_training_battle()
+        requests = [
+            ("checkout", {"ids": [135], "request_id": str(uuid.uuid4())}),
+            ("evolutions", evolution(133, 135, 100)),
+        ]
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            results = list(
+                pool.map(lambda args: self.post(*args).status_code, requests)
+            )
+        self.assertEqual(sorted(results), [200, 409])
+        me = self.client.get("/api/v1/adventure/me").json()
+        self.assertEqual(sum(p["id"] == 135 for p in me["collection"]), 1)
+        self.assertEqual(me["team"], [1, 133 if results[0] == 200 else 135])
+        self.assertEqual(me["credits"], 550 if results[0] == 200 else 650)
+
     def test_rate_limit_survives_new_client(self):
         for _ in range(20):
             response = self.client.post(
@@ -556,6 +827,33 @@ class AdventureAPITests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             self.assertEqual(sorted(pool.map(redeem, range(2))), [201, 403])
 
+    def test_archive_lists_only_completed_battles_without_replaying_turns(self):
+        path = "/api/v1/adventure/battles"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.setup_team()
+        ids = []
+        for _ in range(11):
+            battle = self.post("battles", {"gym_id": 1}).json()
+            ids.append(battle["id"])
+            result = self.post(
+                f'battles/{battle["id"]}/turns', {"kind": "surrender", "revision": 0}
+            ).json()
+        active = self.post("battles", {"gym_id": 1}).json()
+        response = self.client.get(path)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        page = response.json()
+        self.assertTrue(page["more"])
+        self.assertEqual([row["id"] for row in page["items"]], ids[:0:-1])
+        self.assertNotIn("state", page["items"][0])
+        older = self.client.get(path, params={"before": ids[1]}).json()
+        self.assertFalse(older["more"])
+        self.assertEqual([row["id"] for row in older["items"]], ids[:1])
+        self.assertEqual(self.client.get(f"{path}/{ids[-1]}").json(), result)
+        self.assertEqual(self.client.get(f"{path}/{active['id']}").json(), active)
+        self.assertEqual(
+            self.client.get("/api/v1/adventure/me").json()["collection"][0]["level"], 50
+        )
+
     def test_battle_cannot_be_read_or_changed_by_another_trainer(self):
         self.setup_team()
         battle = self.post("battles", {"gym_id": 1}).json()
@@ -581,6 +879,10 @@ class AdventureAPITests(unittest.TestCase):
                 201,
             )
             csrf = other.get("/api/v1/adventure/me").json()["csrf_token"]
+            self.post(
+                f'battles/{battle["id"]}/turns', {"revision": 0, "kind": "surrender"}
+            )
+            self.assertEqual(other.get("/api/v1/adventure/battles").json()["items"], [])
             self.assertEqual(
                 other.get(f'/api/v1/adventure/battles/{battle["id"]}').status_code, 404
             )

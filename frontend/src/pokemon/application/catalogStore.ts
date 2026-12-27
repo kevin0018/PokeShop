@@ -1,10 +1,20 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useAdventureStore } from '@/adventure/store'
 import { defineStore } from 'pinia'
 import type { Pokemon } from '../domain/pokemon'
 import { httpPokemonRepository, request } from '../infrastructure/httpPokemonRepository'
 export const useCatalogStore = defineStore('catalog', () => {
   // Entity cache is independent from the current page; cart references never disappear on navigation.
   const catalogLocation = ref('/catalogo')
+  const previewId = ref<number>()
+  const game = useAdventureStore()
+  watch(
+    () => game.trainer?.username,
+    () => {
+      previewId.value = undefined
+      catalogLocation.value = '/catalogo'
+    },
+  )
   const items = ref<Pokemon[]>([])
   const loading = ref(false)
   const loaded = ref(false)
@@ -34,5 +44,16 @@ export const useCatalogStore = defineStore('catalog', () => {
       loading.value = false
     }
   }
-  return { catalogLocation, items, loading, loaded, error, types, load, remember, hydrate }
+  return {
+    catalogLocation,
+    previewId,
+    items,
+    loading,
+    loaded,
+    error,
+    types,
+    load,
+    remember,
+    hydrate,
+  }
 })

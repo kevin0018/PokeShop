@@ -1,8 +1,20 @@
 import type en from './en'
 export default {
   guide: {
-    title: 'Guía de campo',
-    explore: '¿Dónde quieres explorar?',
+    atlas: 'Atlas Pokémon',
+    atlasRegion: 'Atlas de {region}',
+    plate: 'Lámina',
+    unavailable: 'No jugable',
+    goToPage: 'Ir a la página',
+    range: '{first}–{last} de {total} Pokémon',
+    demo: 'Demo · Precios ficticios',
+    affordable: 'Con mi saldo',
+    habitat: 'Hábitat',
+    anyHabitat: 'Todos los hábitats',
+    priceOrder: 'Ordenar por precio',
+    priceReset: 'Restablecer el orden por número',
+    playable: 'Solo jugables',
+    types: 'Tipos destacados',
     forest: 'Bosque',
     sea: 'Costa',
     cave: 'Cueva',
@@ -48,7 +60,8 @@ export default {
   kantoShop: 'Tienda Pokémon de Kanto',
   kantoIntro: 'Elige a tu primer compañero o explora especies y formas de todas las regiones.',
   kantoStarters: 'Iniciales de Kanto',
-  filterDescription: 'Afina la búsqueda por tipo, región, generación o forma y elige el orden.',
+  filterDescription:
+    'Afina la búsqueda por tipo, región, generación, hábitat o forma y elige el orden.',
   starterHeadline: 'Aquí empieza tu historia.',
   adventure: 'Tu próxima aventura empieza con un compañero',
   heroCopy:
@@ -147,7 +160,7 @@ export default {
   favorites: 'Encuentra tu favorito',
   collection: 'Colección Pokémon',
   search: 'Buscar Pokémon',
-  searchPlaceholder: 'Nombre o número de Pokédex',
+  searchPlaceholder: 'Nombre o número',
   filterType: 'Filtrar por tipo',
   allTypes: 'Todos los tipos',
   sort: 'Ordenar Pokémon',

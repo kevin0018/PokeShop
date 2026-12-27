@@ -1,7 +1,7 @@
 """A deliberately small Kanto ruleset; no claims of full cartridge simulation."""
 
 # Real move names; the supported ruleset implements damage, accuracy and priority.
-# PP is reset per battle. Passive abilities and secondary effects are not enabled.
+# PP and conditions reset per battle. Passive abilities are not enabled.
 MOVES = {
     "tackle": ("normal", 40, 100, 35, "physical", 0, "Placaje", "Tackle"),
     "quick-attack": (
@@ -85,6 +85,19 @@ MOVES = {
     "struggle": ("normal", 50, 100, 1, "physical", 0, "Forcejeo", "Struggle"),
 }
 
+# Only successful, damaging hits can apply secondary effects.
+EFFECTS = {
+    "sludge": ("poison", 30),
+    "sludge-bomb": ("poison", 30),
+    "ember": ("burn", 20),
+    "flamethrower": ("burn", 10),
+    "thunder-shock": ("paralysis", 20),
+    "thunderbolt": ("paralysis", 10),
+    "lick": ("paralysis", 30),
+    "dragon-breath": ("paralysis", 30),
+    "mega-drain": ("drain", 100),
+}
+
 FIRE = ["scratch", "ember", "bite", "flamethrower"]
 GRASS = ["tackle", "vine-whip", "razor-leaf", "sludge-bomb"]
 WATER = ["tackle", "water-gun", "bite", "bubble-beam"]
@@ -154,6 +167,21 @@ SHOP_IDS = [
     147,
     149,
 ]
+
+MAX_LEVEL = 56
+# Charge for the unlocked stage, even when the companion has trained past it.
+EVOLUTION_COSTS = {51: 50, 52: 100, 53: 150}
+# Minimum level and direct evolutions available in the playable catalog.
+EVOLUTIONS = {
+    1: (51, (2,)),
+    2: (53, (3,)),
+    4: (51, (5,)),
+    5: (53, (6,)),
+    7: (51, (8,)),
+    8: (53, (9,)),
+    25: (52, (26,)),
+    133: (52, (134, 135, 136)),
+}
 
 GYMS = [
     {
@@ -254,7 +282,7 @@ CHART = {
 
 def move_data(key):
     kind, power, accuracy, pp, category, priority, es, en = MOVES[key]
-    return {
+    move = {
         "id": key,
         "type": kind,
         "power": power,
@@ -265,6 +293,10 @@ def move_data(key):
         "priority": priority,
         "names": {"es": es, "en": en},
     }
+
+    if key in EFFECTS:
+        move["effect"], move["chance"] = EFFECTS[key]
+    return move
 
 
 def credit_price(pokemon):

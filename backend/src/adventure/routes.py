@@ -48,6 +48,12 @@ class Sale(Purchase):
     request_id: uuid.UUID
 
 
+class Evolution(Purchase):
+    target_id: int = Field(gt=0)
+    cost: int = Field(gt=0, strict=True)
+    request_id: uuid.UUID
+
+
 class Team(BaseModel):
     ids: list[int] = Field(max_length=6)
 
@@ -139,6 +145,14 @@ async def me(request: Request, response: Response, db=Depends(get_engine)):
         return await service.profile(conn, trainer, token_from(request))
 
 
+@router.get("/recovery")
+async def recovery(request: Request, response: Response, db=Depends(get_engine)):
+    response.headers["Cache-Control"] = "no-store"
+    async with db.begin() as conn:
+        trainer = await service.session(conn, token_from(request), lock=True)
+        return await service.recovery(conn, trainer)
+
+
 @router.post("/logout")
 async def logout(request: Request, response: Response, db=Depends(get_engine)):
     mutation(request)
@@ -206,12 +220,35 @@ async def sell(body: Sale, request: Request, db=Depends(get_engine)):
         return await service.sell(conn, trainer, body.pokemon_id, body.request_id)
 
 
+@router.post("/evolutions")
+async def evolve(body: Evolution, request: Request, db=Depends(get_engine)):
+    mutation(request)
+    async with db.begin() as conn:
+        trainer = await service.session(conn, token_from(request), lock=True)
+        return await service.evolve(
+            conn, trainer, body.pokemon_id, body.target_id, body.cost, body.request_id
+        )
+
+
 @router.post("/battles", status_code=201)
 async def challenge(body: Challenge, request: Request, db=Depends(get_engine)):
     mutation(request)
     async with db.begin() as conn:
         trainer = await service.session(conn, token_from(request), lock=True)
         return await service.start_battle(conn, trainer, body.gym_id)
+
+
+@router.get("/battles")
+async def archive(
+    request: Request,
+    response: Response,
+    before: uuid.UUID | None = None,
+    db=Depends(get_engine),
+):
+    response.headers["Cache-Control"] = "no-store"
+    async with db.connect() as conn:
+        trainer = await service.session(conn, token_from(request))
+        return await service.battle_archive(conn, trainer["id"], before)
 
 
 @router.get("/battles/{battle_id}")

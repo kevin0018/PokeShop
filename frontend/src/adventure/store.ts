@@ -11,7 +11,22 @@ export interface Companion {
   sale_price?: number
   stats: Record<string, number>
 }
+export interface TrainedCompanion extends Companion {
+  level: number
+  evolutions: { id: number; level: number; ready: boolean; cost: number }[]
+}
+export type Condition = 'poison' | 'burn' | 'paralysis'
+export interface Recovery {
+  id: number
+  hp: number
+  max_hp: number
+  pp: number
+  max_pp: number
+  condition: Condition | null
+}
 export interface Move {
+  effect?: Condition | 'drain'
+  chance?: number
   id: string
   names: Record<string, string>
   type: string
@@ -21,6 +36,7 @@ export interface Move {
   max_pp: number
 }
 export interface Fighter {
+  condition?: Condition | null
   id: number
   name: string
   names: Record<string, string>
@@ -33,7 +49,19 @@ export interface Fighter {
   moves: Move[]
 }
 export interface BattleEvent {
-  kind: 'attack' | 'damage' | 'miss' | 'switch' | 'faint' | 'recoil' | 'surrender'
+  kind:
+    | 'attack'
+    | 'damage'
+    | 'miss'
+    | 'switch'
+    | 'faint'
+    | 'recoil'
+    | 'surrender'
+    | 'condition'
+    | 'residual'
+    | 'immobile'
+    | 'heal'
+  condition?: Condition
   side?: 'player' | 'opponent'
   pokemon?: number
   move?: string
@@ -44,6 +72,7 @@ export interface BattleEvent {
 export interface Battle {
   id: string
   gym_id: number
+  level_ups?: { id: number; level: number }[]
   revision: number
   status: 'active' | 'won' | 'lost' | 'surrendered'
   turn: number
@@ -54,6 +83,13 @@ export interface Battle {
   events: BattleEvent[]
   history?: { turn: number; events: BattleEvent[] }[]
   reward: number
+}
+export interface BattleSummary {
+  id: string
+  gym_id: number
+  status: Exclude<Battle['status'], 'active'>
+  created_at: string
+  revision: number
 }
 export interface Gym {
   id: number
@@ -67,7 +103,7 @@ export interface Trainer {
   username: string
   credits: number
   team: number[]
-  collection: Companion[]
+  collection: TrainedCompanion[]
   medals: number[]
   csrf_token: string
   battle_id: string | null
@@ -136,6 +172,20 @@ export const useAdventureStore = defineStore('adventure', () => {
     }
   }
 
+  function recovery() {
+    return request<{ items: Recovery[] }>('/recovery')
+  }
+
+  function archive(before?: string) {
+    return request<{ items: BattleSummary[]; more: boolean }>(
+      before ? `/battles?before=${encodeURIComponent(before)}` : '/battles',
+    )
+  }
+
+  function replay(id: string) {
+    return request<Battle>(`/battles/${encodeURIComponent(id)}`)
+  }
+
   let pendingLoad: Promise<void> | undefined
 
   function load() {
@@ -200,5 +250,8 @@ export const useAdventureStore = defineStore('adventure', () => {
     load,
     refresh,
     mutate,
+    recovery,
+    archive,
+    replay,
   }
 })

@@ -25,12 +25,16 @@ it('stores filters and pagination in the URL and aborts stale requests', async (
   )
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/catalogo', component: CatalogView }],
+    routes: [
+      { path: '/catalogo', component: CatalogView },
+      { path: '/carrito', component: { render: () => null } },
+    ],
   })
   await router.push('/catalogo?page=3')
   await router.isReady()
   const wrapper = mount(CatalogView, { global: { plugins: [createPinia(), i18n, router] } })
   await flushPromises()
+  expect(wrapper.get('.shop-links a').attributes('href')).toBe('/carrito')
   const previous = signals[0]!
   await wrapper.get('input').setValue('Pika')
   await flushPromises()

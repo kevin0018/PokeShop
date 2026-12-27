@@ -17,6 +17,7 @@ def fighter(pokemon, level=50):
         "names": pokemon.get("names", {}),
         "types": pokemon["types"],
         "level": level,
+        "condition": None,
         "stats": stats,
         "hp": stats["hp"],
         "max_hp": stats["hp"],
@@ -61,12 +62,79 @@ def damage(attacker, defender, move):
         // max(1, defender["stats"][defense])
         // 50
     ) + 2
+    if attack == "attack" and attacker.get("condition") == "burn":
+        raw //= 2
     return max(1, int(raw * stab * multiplier))
 
 
 def available_moves(pokemon):
     moves = [m for m in pokemon["moves"] if m["pp"] > 0]
     return moves or [move_data("struggle")]
+
+
+IMMUNITIES = {
+    "burn": {"fuego"},
+    "poison": {"veneno", "acero"},
+    "paralysis": {"electrico"},
+}
+
+
+def speed(fighter):
+    value = fighter["stats"]["speed"]
+    return value // 2 if fighter.get("condition") == "paralysis" else value
+
+
+def secondary_effect(events, side, attacker, defender, move, amount, rng):
+    effect = move.get("effect")
+    if not amount or not effect:
+        return
+    if effect == "drain":
+        healed = min(attacker["max_hp"] - attacker["hp"], max(1, amount // 2))
+        if healed:
+            attacker["hp"] += healed
+            events.append(
+                {
+                    "kind": "heal",
+                    "side": side,
+                    "pokemon": attacker["id"],
+                    "amount": healed,
+                    "hp": attacker["hp"],
+                }
+            )
+    elif (
+        defender["hp"]
+        and not defender.get("condition")
+        and IMMUNITIES[effect].isdisjoint(defender["types"])
+        and rng.randint(1, 100) <= move["chance"]
+    ):
+        defender["condition"] = effect
+        events.append(
+            {
+                "kind": "condition",
+                "side": "opponent" if side == "player" else "player",
+                "pokemon": defender["id"],
+                "condition": effect,
+            }
+        )
+
+
+def residual_damage(events, side, fighter):
+    condition = fighter.get("condition")
+    if not fighter["hp"] or condition not in ("poison", "burn"):
+        return
+    divisor = 8 if condition == "poison" else 16
+    amount = min(fighter["hp"], max(1, fighter["max_hp"] // divisor))
+    fighter["hp"] -= amount
+    events.append(
+        {
+            "kind": "residual",
+            "side": side,
+            "pokemon": fighter["id"],
+            "condition": condition,
+            "amount": amount,
+            "hp": fighter["hp"],
+        }
+    )
 
 
 def resolve_turn(previous, action, rng=None):
@@ -126,8 +194,8 @@ def resolve_turn(previous, action, rng=None):
         else [("opponent", enemy_move)]
     )
     if player_move:
-        player_speed = (player_move["priority"], player["stats"]["speed"], rng.random())
-        enemy_speed = (enemy_move["priority"], opponent["stats"]["speed"], rng.random())
+        player_speed = (player_move["priority"], speed(player), rng.random())
+        enemy_speed = (enemy_move["priority"], speed(opponent), rng.random())
         if enemy_speed > player_speed:
             order.reverse()
     for side, move in order:
@@ -135,6 +203,9 @@ def resolve_turn(previous, action, rng=None):
             (player, opponent) if side == "player" else (opponent, player)
         )
         if attacker["hp"] <= 0 or defender["hp"] <= 0:
+            continue
+        if attacker.get("condition") == "paralysis" and rng.randint(1, 100) <= 25:
+            events.append({"kind": "immobile", "side": side, "pokemon": attacker["id"]})
             continue
         if move["id"] != "struggle":
             move["pp"] -= 1
@@ -163,6 +234,7 @@ def resolve_turn(previous, action, rng=None):
                 else effectiveness(move["type"], defender["types"]),
             }
         )
+        secondary_effect(events, side, attacker, defender, move, amount, rng)
         if move["id"] == "struggle":
             attacker["hp"] = max(0, attacker["hp"] - max(1, attacker["max_hp"] // 4))
             events.append(
@@ -173,6 +245,9 @@ def resolve_turn(previous, action, rng=None):
                     "hp": attacker["hp"],
                 }
             )
+    # Resolve both ticks before replacements, including simultaneous knockouts.
+    residual_damage(events, "player", player)
+    residual_damage(events, "opponent", opponent)
     for side in ["player", "opponent"]:
         current = state[side][state[f"{side}_active"]]
         if current["hp"] <= 0:
