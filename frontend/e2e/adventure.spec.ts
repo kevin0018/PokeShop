@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Request } from '@playwright/test'
 
 async function checkBattleWidths(page: Page) {
   for (const width of [320, 375, 414, 768, 1280]) {
@@ -252,6 +252,28 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.reload()
   await expect(page.locator('.battle-arena')).toBeVisible()
   await checkBattleWidths(page)
+  await page.setViewportSize({ width: 320, height: 740 })
+  const commandRequests: string[] = []
+  const recordTurn = (request: Request) => {
+    commandRequests.push(request.method() + ' ' + new URL(request.url()).pathname)
+  }
+  page.on('request', recordTurn)
+  await expect(page.getByRole('button', { name: 'Usar Látigo cepa' })).toContainText('25/25 PP')
+  await page.getByRole('button', { name: 'Cambiar', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Sacar a Bulbasaur' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Sacar a Squirtle' })).toBeEnabled()
+  await expect(page.locator('.battle-party')).toContainText('Cambiar consume un turno')
+  await page.screenshot({ path: testInfo.outputPath('bench-mobile.png'), fullPage: true })
+  const forfeit = page.getByRole('button', { name: 'Rendirse', exact: true })
+  await forfeit.click()
+  const confirmation = page.getByRole('dialog', { name: '¿Abandonar este combate?' })
+  await expect(confirmation.getByRole('button', { name: 'Seguir luchando' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(forfeit).toBeFocused()
+  await page.getByRole('button', { name: 'Luchar', exact: true }).click()
+  await expect(page.locator('.gym-intro')).toContainText('Turno 1')
+  expect(commandRequests).not.toContainEqual(expect.stringMatching(/^POST .*\/turns$/))
+  page.off('request', recordTurn)
   await page.evaluate(() => localStorage.setItem('pokeshop.locale', 'en'))
   await page.reload()
   await page.getByRole('button', { name: 'Fight', exact: true }).click()

@@ -16,10 +16,13 @@ import {
   ArrowRight,
   Coins,
   History,
+  Radio,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-vue-next'
 import BattleArchive from './BattleArchive.vue'
+import BattleGauge from './BattleGauge.vue'
+import BattleOrders, { type BattleAction } from './BattleOrders.vue'
 import { useBattleText } from './battleText'
 import EvolutionDesk from './EvolutionDesk.vue'
 import MoveEffect from './MoveEffect.vue'
@@ -27,13 +30,7 @@ import BattleSprite from './BattleSprite.vue'
 import TrainerPortrait from './TrainerPortrait.vue'
 import GymBackdrop from './GymBackdrop.vue'
 import CenterReception from './CenterReception.vue'
-import {
-  type Battle,
-  type BattleEvent,
-  type Fighter,
-  type Companion,
-  useAdventureStore,
-} from './store'
+import { type Battle, type BattleEvent, type Companion, useAdventureStore } from './store'
 
 const { t, te, locale } = useI18n()
 const game = useAdventureStore()
@@ -163,15 +160,28 @@ watch(
   },
 )
 const historyDialog = ref<HTMLDialogElement>()
-const history = computed(() => (game.battle ?? displayed.value)?.history ?? [])
+const history = computed(() => [...(displayed.value?.history ?? [])].reverse())
 watch(
   () => game.battle?.id,
   () => historyDialog.value?.close(),
 )
 const { eventActor, eventText } = useBattleText(displayed)
 const playing = ref(false)
-const motion = ref('')
-const command = ref<'menu' | 'moves' | 'team'>('menu')
+const currentEvent = ref<BattleEvent>()
+const latest = computed(() => {
+  const events = displayed.value?.events ?? []
+  return playing.value ? currentEvent.value : events[events.length - 1]
+})
+const motion = computed(() => {
+  const event = latest.value
+  if (!playing.value || !event?.side) return ''
+  const { kind, side } = event
+  if (kind === 'recoil' || kind === 'residual' || (kind === 'damage' && event.amount))
+    return `${side}-hit`
+  if (kind === 'attack' || kind === 'heal' || kind === 'immobile' || kind === 'condition')
+    return `${side}-${kind}`
+  return ''
+})
 type TransferPhase = 'ready' | 'opening' | 'recall' | 'send'
 const transfer = ref<{ side: 'player' | 'opponent'; phase: TransferPhase }>()
 const transferBall = ref<HTMLElement>()
@@ -186,8 +196,6 @@ async function animateTransfer(
     (transferBall.value?.getAnimations() ?? []).map((animation) => animation.finished),
   )
 }
-const leaving = ref(false)
-const log = ref<BattleEvent[]>([])
 let mounted = true
 const name = (pokemon: { name: string; names: Record<string, string> }) =>
   pokemon.names[locale.value] || pokemon.name
@@ -217,7 +225,6 @@ const slots = computed(() =>
     game.trainer?.collection.find((p) => p.id === draft.value[i]),
   ),
 )
-const allPpGone = computed(() => player.value?.moves.every((m) => m.pp <= 0))
 
 watch(
   () => game.trainer?.team,
@@ -231,14 +238,12 @@ watch(
   (battle) => {
     if (!playing.value) {
       displayed.value = battle ? structuredClone(toRaw(battle)) : null
-      log.value = battle?.events ?? []
     }
   },
 )
 onMounted(async () => {
   await game.load()
   displayed.value = game.battle ? structuredClone(toRaw(game.battle)) : null
-  log.value = game.battle?.events ?? []
   arenaOpen.value = game.active
 })
 onUnmounted(() => {
@@ -402,11 +407,8 @@ async function challenge(gymId: number) {
       await finishEntranceShot()
       if (!mounted) return
     }
-    log.value = []
     if (!reduced) transfer.value = { side: 'player', phase: 'ready' }
     arenaOpen.value = true
-    command.value = 'menu'
-    leaving.value = false
     await nextTick()
     window.scrollTo({ top: 0 })
     arenaHeading.value?.focus()
@@ -419,15 +421,10 @@ async function challenge(gymId: number) {
   transfer.value = undefined
 }
 
-async function play(action: {
-  kind: 'move' | 'switch' | 'surrender'
-  move?: string
-  slot?: number
-}) {
+async function play(action: BattleAction) {
   if (!displayed.value || blocked.value) return
   playing.value = true
-  leaving.value = false
-  log.value = []
+  currentEvent.value = undefined
   const result = await game.mutate<Battle>(`/battles/${displayed.value.id}/turns`, 'POST', {
     revision: displayed.value.revision,
     ...action,
@@ -437,17 +434,11 @@ async function play(action: {
     for (const [index, event] of result.events.entries()) {
       if (!mounted) break
       if (event.kind === 'switch' && event.side && !reduced) {
-        motion.value = ''
+        currentEvent.value = undefined
         await animateTransfer(event.side, 'recall')
         if (!mounted) break
       }
-      log.value.push(event)
-      motion.value =
-        event.kind === 'attack'
-          ? `${event.side}-attack`
-          : event.kind === 'damage' && (event.amount ?? 0) > 0
-            ? `${event.side}-hit`
-            : ''
+      currentEvent.value = event
       if (event.side && displayed.value) {
         const member = displayed.value[event.side].find((p) => p.id === event.pokemon)
         if (member && event.condition) member.condition = event.condition
@@ -474,14 +465,8 @@ async function play(action: {
   }
   if (mounted) {
     displayed.value = game.battle ? structuredClone(toRaw(game.battle)) : null
-    if (!result) log.value = game.battle?.events ?? []
-    motion.value = ''
     playing.value = false
   }
-}
-
-function health(pokemon: Fighter) {
-  return t('adventure.health', { name: name(pokemon), hp: pokemon.hp, max: pokemon.max_hp })
 }
 </script>
 
@@ -492,9 +477,7 @@ function health(pokemon: Fighter) {
       class="gym-world pokemon-palette"
       :data-type="gym?.type"
       aria-hidden="true"
-    >
-      <GymBackdrop :type="gym?.type" />
-    </div>
+    ></div>
     <div v-if="entering" class="battle-entry" :class="{ revealing }" role="status">
       <div v-if="arrivalGym" class="gym-door-shot">
         <div v-if="throwing" class="leader-pitch" :data-leader="arrivalGym.id">
@@ -649,223 +632,150 @@ function health(pokemon: Fighter) {
 
     <template v-else>
       <template v-if="arenaOpen && displayed && player && opponent">
-        <div
-          ref="arenaHeading"
-          tabindex="-1"
-          class="gym-intro pokemon-palette"
-          :data-type="gym?.type"
-        >
-          <img v-if="gym" :src="`/studio/badges/${gym.id}.png`" alt="" width="36" height="36" />
-          <div>
-            <p>{{ gym?.names[locale] }}</p>
-            <h1>{{ gym?.leader }}</h1>
-          </div>
-          <button
-            class="turn-history-button"
-            :disabled="blocked"
-            :aria-label="t('adventure.viewHistory', { turn: displayed.turn })"
-            aria-haspopup="dialog"
-            @click="historyDialog?.showModal()"
-          >
-            <History :size="16" aria-hidden="true" />{{
-              t('adventure.turn', { turn: displayed.turn })
-            }}
-          </button>
-        </div>
-        <div
-          class="battle-arena pokemon-palette"
-          :class="motion"
-          :data-transfer="transfer?.phase"
-          :data-side="transfer?.side"
-          :data-type="gym?.type"
-          :aria-busy="blocked"
-        >
-          <MoveEffect ref="moveEffect" />
-          <i v-if="transfer?.phase === 'opening'" class="throwing-player" aria-hidden="true"></i>
-          <i
-            v-if="transfer && transfer.phase !== 'ready'"
-            :key="transfer.phase"
-            ref="transferBall"
-            class="party-ball"
-            aria-hidden="true"
-          ></i>
-          <div class="fighter-hud enemy-hud">
-            <strong>{{ name(opponent) }}</strong
-            ><span>{{ t('adventure.level', { level: opponent.level }) }}</span>
-            <progress :value="opponent.hp" :max="opponent.max_hp" :aria-label="health(opponent)" />
-            <small
-              ><b
-                v-if="opponent.condition"
-                class="battle-condition"
-                :data-condition="opponent.condition"
-                >{{ t('adventure.effects.' + opponent.condition) }}</b
-              >
-              {{ opponent.hp }} / {{ opponent.max_hp }}</small
-            >
-          </div>
-          <BattleSprite
-            class="battle-sprite enemy-sprite"
-            :id="opponent.id"
-            :src="opponent.front"
-            :name="name(opponent)"
-          />
-          <BattleSprite
-            class="battle-sprite player-sprite"
-            :id="player.id"
-            back
-            :src="player.back"
-            :name="name(player)"
-            :fallback="player.front"
-          />
-          <div class="fighter-hud player-hud">
-            <strong>{{ name(player) }}</strong
-            ><span>{{ t('adventure.level', { level: player.level }) }}</span>
-            <progress :value="player.hp" :max="player.max_hp" :aria-label="health(player)" />
-            <small
-              ><b
-                v-if="player.condition"
-                class="battle-condition"
-                :data-condition="player.condition"
-                >{{ t('adventure.effects.' + player.condition) }}</b
-              >
-              {{ player.hp }} / {{ player.max_hp }}</small
-            >
-          </div>
-        </div>
-        <div class="battle-console">
-          <div
-            class="battle-log"
-            role="log"
-            aria-live="polite"
-            :aria-label="t('adventure.battleLog')"
-          >
-            <p v-if="!blocked && !log.length && displayed.status === 'active'">
-              {{ t('adventure.commandPrompt', { name: name(player) }) }}
-            </p>
-            <p v-for="(event, i) in log" :key="i">{{ eventText(event) }}</p>
-            <p v-if="transfer?.phase === 'opening'">
-              {{ t('adventure.sendFirst', { name: name(player) }) }}
-            </p>
-            <p v-else-if="transfer?.phase === 'recall'">
-              {{
-                t('adventure.recall', {
-                  name: name(transfer.side === 'player' ? player : opponent),
-                })
-              }}
-            </p>
-            <p v-else-if="blocked && !transfer" role="status">{{ t('adventure.processing') }}</p>
-          </div>
-          <template v-if="displayed.status === 'active'">
-            <div v-if="command === 'menu' && !leaving" class="fight-commands">
-              <button :disabled="blocked" @click="command = 'moves'">
-                {{ t('adventure.fight') }}
-              </button>
-              <button :disabled="blocked" @click="command = 'team'">Pokémon</button>
-              <button :disabled="blocked" @click="leaving = true">
-                {{ t('adventure.surrender') }}
-              </button>
+        <div class="battle-screen">
+          <header ref="arenaHeading" tabindex="-1" class="gym-intro">
+            <TrainerPortrait v-if="gym" :gym-id="gym.id" :leader="gym.leader" aria-hidden="true" />
+            <div>
+              <p>{{ gym?.names[locale] }}</p>
+              <h1>{{ gym?.leader }}</h1>
             </div>
-            <div v-if="command === 'moves'" class="battle-moves">
-              <button
-                v-for="move in player.moves"
-                :key="move.id"
-                class="pokemon-palette"
-                :data-type="move.type"
-                :disabled="blocked || move.pp <= 0"
-                :aria-label="t('adventure.move', { name: move.names[locale] })"
-                :aria-description="
-                  move.effect
-                    ? t('adventure.effects.' + move.effect) + ' ' + move.chance + '%'
-                    : undefined
-                "
-                @click="play({ kind: 'move', move: move.id })"
-              >
-                <strong>{{ move.names[locale] }}</strong
-                ><span>{{ t('adventure.power', { power: move.power }) }}</span
-                ><small>{{ t('adventure.pp', { current: move.pp, max: move.max_pp }) }}</small>
-                <small v-if="move.effect"
-                  >{{ t('adventure.effects.' + move.effect) }} {{ move.chance }}%</small
-                >
-              </button>
-              <button
-                v-if="allPpGone"
-                :disabled="blocked"
-                @click="play({ kind: 'move', move: 'struggle' })"
-              >
-                {{ locale === 'es' ? 'Forcejeo' : 'Struggle' }}
-              </button>
-            </div>
-            <div
-              v-if="command === 'team'"
-              class="battle-bench"
-              :aria-label="t('adventure.yourTeam')"
-            >
-              <button
-                v-for="(member, slot) in displayed.player"
-                :key="member.id"
-                :disabled="blocked || member.hp <= 0 || slot === displayed.player_active"
-                :aria-label="t('adventure.switch', { name: name(member) })"
-                @click="play({ kind: 'switch', slot })"
-              >
-                <img :src="member.front" alt="" /><span>{{ name(member) }}</span
-                ><small
-                  ><b
-                    v-if="member.condition"
-                    class="battle-condition"
-                    :data-condition="member.condition"
-                    >{{ t('adventure.effects.' + member.condition) }}</b
-                  >
-                  {{ member.hp }} / {{ member.max_hp }}</small
-                >
-              </button>
-            </div>
-            <div v-if="leaving" class="leave-confirm">
-              <strong>{{ t('adventure.confirmSurrender') }}</strong>
-              <p>{{ t('adventure.surrenderHelp') }}</p>
-              <button class="button secondary" @click="leaving = false">
-                {{ t('adventure.cancel') }}
-              </button>
-              <button
-                class="button primary"
-                :disabled="blocked"
-                @click="play({ kind: 'surrender' })"
-              >
-                {{ t('adventure.surrender') }}
-              </button>
-            </div>
-            <button
-              v-if="command !== 'menu'"
-              class="battle-leave"
-              :disabled="blocked"
-              @click="command = 'menu'"
-            >
-              <ChevronLeft :size="16" />{{ t('adventure.backToCommands') }}
-            </button>
-          </template>
-          <div v-else class="battle-result" role="status">
             <img
-              v-if="displayed.status === 'won'"
-              :src="`/studio/badges/${displayed.gym_id}.png`"
+              v-if="gym"
+              class="gym-insignia"
+              :src="`/studio/badges/${gym.id}.png`"
               alt=""
-              width="52"
-              height="52"
+              width="42"
+              height="42"
             />
-            <h2>{{ t(`adventure.${displayed.status}`) }}</h2>
-            <p v-if="displayed.status === 'won'">
-              {{
-                displayed.reward
-                  ? t('adventure.reward', { amount: displayed.reward })
-                  : t('adventure.noReward')
-              }}
-            </p>
-            <p v-if="displayed.level_ups?.length">
-              {{ t('adventure.levelUp') }}
-              {{ trainingSummary }}
-            </p>
-            <p>{{ t('adventure.recovered') }}</p>
-            <button class="button primary" :disabled="blocked" @click="backToGyms">
-              {{ t('adventure.backToGyms') }}
+            <button
+              class="turn-history-button"
+              :disabled="blocked"
+              :aria-label="t('adventure.viewHistory', { turn: displayed.turn })"
+              aria-haspopup="dialog"
+              @click="historyDialog?.showModal()"
+            >
+              <strong>{{ t('adventure.turn', { turn: displayed.turn }) }}</strong>
+              <span><History :size="16" aria-hidden="true" />{{ t('adventure.history') }}</span>
             </button>
+          </header>
+          <div
+            class="battle-arena pokemon-palette"
+            :class="motion"
+            :data-transfer="transfer?.phase"
+            :data-side="transfer?.side"
+            :data-type="gym?.type"
+            :aria-busy="blocked"
+          >
+            <GymBackdrop :type="gym?.type" />
+            <svg
+              class="battle-track"
+              viewBox="0 0 1000 500"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M0 204H1000M0 375H1000M500 204V500M325 204L0 500M675 204L1000 500" />
+              <ellipse cx="500" cy="375" rx="120" ry="43" />
+              <ellipse class="battle-platform" cx="740" cy="247" rx="174" ry="30" />
+              <ellipse class="battle-platform" cx="250" cy="490" rx="244" ry="56" />
+            </svg>
+            <MoveEffect ref="moveEffect" />
+            <i v-if="transfer?.phase === 'opening'" class="throwing-player" aria-hidden="true"></i>
+            <i
+              v-if="transfer && transfer.phase !== 'ready'"
+              :key="transfer.phase"
+              ref="transferBall"
+              class="party-ball"
+              aria-hidden="true"
+            ></i>
+            <BattleGauge
+              class="enemy-hud"
+              :member="opponent"
+              :roster="displayed.opponent"
+              :trainer="gym?.leader ?? ''"
+            />
+            <BattleSprite
+              class="battle-sprite enemy-sprite"
+              :class="{ fainted: !opponent.hp }"
+              :id="opponent.id"
+              :src="opponent.front"
+              :name="name(opponent)"
+            />
+            <BattleSprite
+              class="battle-sprite player-sprite"
+              :class="{ fainted: !player.hp }"
+              :id="player.id"
+              back
+              :src="player.back"
+              :name="name(player)"
+              :fallback="player.front"
+            />
+            <BattleGauge
+              class="player-hud"
+              :member="player"
+              :roster="displayed.player"
+              :trainer="t('adventure.you')"
+            />
+          </div>
+          <div class="battle-console">
+            <div
+              class="battle-log"
+              role="log"
+              aria-live="polite"
+              aria-atomic="true"
+              :aria-label="t('adventure.battleLog')"
+            >
+              <Radio :size="21" aria-hidden="true" />
+              <p v-if="transfer?.phase === 'opening'">
+                {{ t('adventure.sendFirst', { name: name(player) }) }}
+              </p>
+              <p v-else-if="transfer?.phase === 'recall'">
+                {{
+                  t('adventure.recall', {
+                    name: name(transfer.side === 'player' ? player : opponent),
+                  })
+                }}
+              </p>
+              <p v-else-if="latest">
+                <strong>{{ eventActor(latest) }}</strong>
+                {{ eventText(latest) }}
+              </p>
+              <p v-else-if="blocked">{{ t('adventure.processing') }}</p>
+              <p v-else>{{ t('adventure.commandPrompt', { name: name(player) }) }}</p>
+            </div>
+            <BattleOrders
+              v-if="displayed.status === 'active'"
+              :blocked="blocked"
+              :player="player"
+              :roster="displayed.player"
+              @play="play"
+            />
+            <div v-else class="battle-result" role="status">
+              <img
+                v-if="displayed.status === 'won'"
+                :src="`/studio/badges/${displayed.gym_id}.png`"
+                alt=""
+                width="52"
+                height="52"
+              />
+              <div>
+                <h2>{{ t(`adventure.${displayed.status}`) }}</h2>
+                <p v-if="displayed.status === 'won'">
+                  {{
+                    displayed.reward
+                      ? t('adventure.reward', { amount: displayed.reward })
+                      : t('adventure.noReward')
+                  }}
+                </p>
+                <p v-if="displayed.level_ups?.length">
+                  {{ t('adventure.levelUp') }}
+                  {{ trainingSummary }}
+                </p>
+                <p>{{ t('adventure.recovered') }}</p>
+              </div>
+              <button class="button primary" :disabled="blocked" @click="backToGyms">
+                {{ t('adventure.backToGyms') }}
+              </button>
+            </div>
           </div>
         </div>
       </template>
@@ -1216,7 +1126,11 @@ function health(pokemon: Fighter) {
       <p>{{ t('adventure.rules') }}</p>
     </details>
   </section>
-  <dialog ref="historyDialog" class="sale-dialog history-dialog" aria-labelledby="history-title">
+  <dialog
+    ref="historyDialog"
+    class="sale-dialog history-dialog turn-sheet"
+    aria-labelledby="history-title"
+  >
     <div class="history-heading">
       <h2 id="history-title">{{ t('adventure.historyTitle') }}</h2>
       <button
@@ -1228,7 +1142,7 @@ function health(pokemon: Fighter) {
       </button>
     </div>
     <p v-if="!history.length">{{ t('adventure.emptyHistory') }}</p>
-    <p v-else-if="history[0]!.turn > 1">{{ t('adventure.partialHistory') }}</p>
+    <p v-else-if="history[history.length - 1]!.turn > 1">{{ t('adventure.partialHistory') }}</p>
     <ol class="battle-history">
       <li v-for="turn in history" :key="turn.turn" class="history-turn">
         <h3>{{ t('adventure.turn', { turn: turn.turn }) }}</h3>
@@ -1396,3 +1310,4 @@ function health(pokemon: Fighter) {
 
 <style src="./adventure.css"></style>
 <style src="./team.css"></style>
+<style src="./battle.css"></style>
