@@ -9,14 +9,14 @@ PokéShop TV is a fictional Pokémon shopping channel built with Vue 3, TypeScri
 [Repository](https://github.com/kevin0018/PokeShop) · [Live demo](https://pokeshop-app.duckdns.org) · [Local API documentation](http://localhost:8000/docs)
 
 
-[Trainer catalog](docs/catalog-trainer.png) · [Adventure battle](docs/adventure.png) · [Mobile battle](docs/adventure-mobile.png)
+[Visitor catalog](docs/catalog-visitor.png) · [Trainer catalog](docs/catalog-trainer.png) · [Adventure battle](docs/adventure.png) · [Mobile battle](docs/adventure-mobile.png)
 
 [Pokémon Center](docs/center.png) · [Collection PC](docs/collection-pc.png) · [Gym leaders](docs/gyms.png)
 
 ## Highlights
 
 - `/` — On the first visit a spotlit Poké Ball rocks, opens and releases the featured Pokémon into the shopping channel. Charizard, Pikachu and Gengar keep their animated 2D poses throughout the offer. Visitors can add to the cart, switch Pokémon, replay or skip the capture. Reduced motion opens directly on the still offer.
-- `/catalogo` — Browse illustrated product cards with prices and add controls. Type shortcuts, search and advanced filters share their state in the URL. Signed-in trainers see their balance, credit prices and battle-ready Pokémon by default.
+- `/catalogo` — Visitors browse an illustrated atlas with up to three Pokémon per spread and fictional euro prices. Trainers choose Pokémon from the shop shelves. Type shortcuts, search and advanced filters share their state in the URL. Signed-in trainers see their balance, credit prices and battle-ready Pokémon by default.
 - `/pokemon/:id`: localized biology, dimensions and origin. Statistics open from the top-right corner of the illustration on hover, keyboard focus or tap; click pins the popover and Escape/outside/close dismiss it. Abilities remain in the API but are omitted from the view.
 - `/carrito`: six distinct products per page, with totals calculated over the complete cart. Removing the final item on a page selects the last valid page; quantity changes retain the page. IDs and quantities persist, independently of catalog pagination and network failures. Signed-in trainers confirm an atomic checkout validated by the server; durable receipts prevent repeat charges after a lost response. Anonymous visitors keep the euro-priced demonstration cart.
 - `/aventura`: invitation-only accounts with 1,000 fictional starting credits. Build and save a team in a Pokémon Center, open its pixel-art PC to browse 30-slot collection boxes, and sell Pokémon with a confirmed refund. Train your team across six gyms, choose evolutions and replay completed battles. Battles open with two black wipes and become the only focus: navigation and footer disappear, the gym scenery fills the viewport, and the turn indicator opens persistent history grouped by turn and actor. Server-controlled purchases, turns and rewards survive reloads. [Rules, access, deployment and tests](docs/adventure.md).
@@ -90,7 +90,7 @@ The ignored root `.env` holds `POSTGRES_PASSWORD`; both services reference it. A
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /api/v1/pokemon` | `{ items, total }`; `q`, `type`, `region`, `generation`, `forms=all/default/alternative`, `sort`, `currency=credits`, `playable=true`, `limit` (default 24, maximum 100), `offset` |
+| `GET /api/v1/pokemon` | `{ items, total }`; `q`, `habitat=forest/sea/cave`, `type`, `region`, `generation`, `forms=all/default/alternative`, `sort`, `currency=credits`, `playable=true`, `limit` (default 24, maximum 100), `offset` |
 | `/api/v1/pokemon/{id}` | Expanded product; 404 when absent |
 | `/api/v1/pokemon/metadata` | Available types, generations and localized regions |
 | `/api/v1/pokemon/featured` | Editorial selection |
@@ -98,6 +98,8 @@ The ignored root `.env` holds `POSTGRES_PASSWORD`; both services reference it. A
 | `/api/v1/pokemon/recommendations?ids=25` | Four available, distinct-species suggestions with a reason |
 
 Sorting values: `number`, `name`, `price_asc`, `price_desc`, `weight_asc`, `weight_desc`, `height_asc`, `height_desc`. Numeric searches match species IDs and therefore include that species' alternative forms. Existing response fields are retained; the complete typed contract is in `/docs`.
+
+`currency=credits` changes only how `price_asc` and `price_desc` sort results. Catalog prices stay in fictional euros. `GET /api/v1/adventure/shop` supplies prices in fictional credits.
 
 Adventure endpoints are documented in [the adventure guide](docs/adventure.md) and `/docs`: registration/login/logout, current trainer, shop, team, checkout, sales, evolution, battle archive and turns. Authentication and ownership are enforced by the API.
 
@@ -122,7 +124,7 @@ flowchart LR
   Sync --> DB
 ```
 
-Filtering, counts and pagination run in PostgreSQL. Recommendation ranking is a storage-independent application policy. Flexible multilingual biological metadata lives in JSONB; constrained commercial offers are separate. The old deterministic demo adapter remains only for isolated API tests; it is not the runtime catalog. Redis is provisioned but unused by this catalog.
+PostgreSQL handles filtering, counts and pagination. When trainers select **Within budget**, the browser uses shop prices and their balance to filter, count and paginate the matches. Recommendation ranking is a storage-independent application policy. Flexible multilingual biological metadata lives in JSONB; constrained commercial offers are separate. The old deterministic demo adapter remains only for isolated API tests; it is not the runtime catalog. Redis is provisioned but unused by this catalog.
 
 ```text
 backend/migrations/                     # Alembic schema versions
@@ -173,7 +175,7 @@ docker compose logs -f
 docker compose down
 ```
 
-Local verification on 2026-10-03 includes 25 adventure tests, 22 existing backend regressions and 19 frontend unit tests. The 33-test catalog/cart/browser suite passed during the redesign; targeted checks were repeated after subsequent presentation changes. The final adventure browser run checks registration, credit checkout, PC boxes and sales, team persistence, sequential gym progress, lost-response recovery, battle history, the entry transition and restoration of navigation after battle. Type checking, ESLint and production builds passed.
+Local checks of `0396973` on 27 December 2026 passed 55 Chromium tests and 29 frontend unit tests. A selection of 59 API and backend tests passed against disposable databases. The adventure journey covers registration, checkout with credits, PC boxes and sales, saved teams, gym progression, lost-response recovery, battle history, evolution with credits and battle replays.
 
 Browser coverage includes Spanish/English and light/dark at 320/375/414/768/1280 px, checking loading and horizontal overflow. Captures under `frontend/test-results/` are ignored; the curated images in `docs/` show the local interface, not proof of the currently deployed release.
 

@@ -6,7 +6,7 @@ La aventura es un reto privado de Kanto para un jugador, junto al catálogo púb
 
 [![Interfaz real del combate local](adventure.png)](adventure.png)
 
-[Interfaz móvil](adventure-mobile.png) · [Tienda de entrenadores](catalog-trainer.png) · [Atlas de visitantes](catalog-visitor.png). Capturas de la vista local.
+[Interfaz móvil](adventure-mobile.png) · [Tienda de entrenadores](catalog-trainer.png) · [Atlas de visitantes](catalog-visitor.png). Las capturas locales usan un catálogo de prueba y una cuenta ficticia.
 
 [Líderes de gimnasio](gyms.png) · [Gimnasios en móvil](gyms-mobile.png). Cada gimnasio utiliza la paleta de su tipo y un PNG clásico de [los sprites de entrenadores de Pokémon Showdown](https://play.pokemonshowdown.com/sprites/trainers/). Las ilustraciones pertenecen a sus respectivos titulares. Si falla el retrato, el nombre del líder y los controles siguen disponibles.
 
@@ -14,17 +14,20 @@ La aventura es un reto privado de Kanto para un jugador, junto al catálogo púb
 
 ## Acceso y despliegue
 
-Antes de abrir la aventura, aplica la migración y crea una invitación:
+En el entorno local, aplica las migraciones y crea una invitación.
 
 ```sh
 docker compose exec backend alembic upgrade head
 docker compose exec backend python -m src.adventure.invitations --hours 72
-docker compose exec backend python -m src.adventure.invitations --revoke CODIGO
+# Opcional: revocar una invitación sin usar
+# docker compose exec backend python -m src.adventure.invitations --revoke CODIGO
 ```
 
-En producción usa `docker compose -f compose.production.yaml ...`. Entrega el código directamente al visitante; no lo publiques en el portfolio ni lo guardes en Git. Solo se almacena su resumen SHA-256. Las invitaciones caducan, admiten un registro y pueden revocarse antes de utilizarse. La creación se hace por CLI, sin endpoint público. Revocar una invitación no desactiva una cuenta ya creada.
+En producción, sigue el [manual de despliegue](deployment.md#server-paths-and-operation). Haz una copia de la base de datos, construye las imágenes y ejecuta `dc run --rm --no-deps backend alembic upgrade head` desde el directorio de la nueva versión antes de iniciar la API actualizada.
 
-Configura `ALLOWED_ORIGINS` con los orígenes exactos del frontend, incluido HTTPS. `ENVIRONMENT=production` activa cookies Secure. Las sesiones duran siete días, se guardan como resúmenes y utilizan cookies HttpOnly/SameSite=Strict limitadas a la API de la aventura. Las escrituras requieren además el token CSRF devuelto por `/me`. Las contraseñas usan scrypt con sal. Registro y login comparten límites persistentes de 20 intentos cada 15 minutos por conexión y nombre de usuario. Con el proxy actual el límite por conexión se comparte entre visitantes; no se confía en cabeceras reenviadas de IP. Esta versión no incluye recuperación de contraseña ni verificación de correo.
+Entrega el código directamente al visitante. No lo publiques en el portfolio ni lo guardes en Git. Solo se almacena su resumen SHA-256. Las invitaciones caducan, admiten un registro y pueden revocarse antes de utilizarse. La creación se hace por CLI, sin endpoint público. Revocar una invitación no desactiva una cuenta ya creada.
+
+Configura `ALLOWED_ORIGINS` con los orígenes exactos del frontend, incluido HTTPS. `ENVIRONMENT=production` activa cookies Secure. Las sesiones duran siete días, se guardan como resúmenes y utilizan cookies HttpOnly/SameSite=Strict limitadas a la API de la aventura. Las escrituras autenticadas requieren el token CSRF de `GET /session` o `GET /me`. Si no hay sesión, `GET /session` devuelve `null`. Las contraseñas usan scrypt con sal. Registro y login comparten límites persistentes de 20 intentos cada 15 minutos por conexión y nombre de usuario. Con el proxy actual el límite por conexión se comparte entre visitantes; no se confía en cabeceras reenviadas de IP. Esta versión no incluye recuperación de contraseña ni verificación de correo.
 
 ## Reglas y economía
 
@@ -65,7 +68,7 @@ El indicador de turno abre el historial del combate, agrupado por turno resuelto
 
 Dentro de `/api/v1/adventure`, `POST /evolutions` requiere `pokemon_id`, `target_id`, el coste confirmado `cost` y un UUID `request_id`. La migración `006` amplía el registro de recibos para esta operación. La API comprueba el precio del servidor y el saldo disponible antes de cambiar la especie, cobrar y registrar el recibo en una sola transacción. Repetir la misma confirmación devuelve el recibo original. Volver a `005` conserva los recibos anteriores y bloquea los nuevos de evolución. La revisión del turno protege la subida de nivel y el bloqueo del entrenador serializa las evoluciones con compras y ventas. `GET /battles` devuelve diez resúmenes propios por página. Pasa el último identificador en `before` para consultar la página anterior. `GET /battles/{id}` permite reproducir los eventos guardados sin tirar los dados otra vez ni conceder premios. Las partidas anteriores conservan sus movimientos originales. Si faltan turnos, solo se muestran los eventos disponibles.
 
-Verificado localmente el 03/10/2026: pasan 25 pruebas de aventura, 22 regresiones anteriores del backend, 19 pruebas unitarias del frontend. Las 33 pruebas de catálogo/carrito en Chrome pasaron durante el rediseño; se repitieron comprobaciones específicas y el recorrido completo de aventura tras los últimos cambios de interfaz. También pasan tipos, ESLint, compilación de producción y Ruff. El navegador cubre registro, compras, persistencia del equipo, recarga del combate, cambios de idioma, anchos 320/375/414/768/1280, primera victoria y desbloqueo, salida/entrada y un ataque confirmado cuya respuesta se pierde y recupera sin repetirlo. Una prueba reproducible con estadísticas reales de Kanto verifica una ruta asequible por los seis gimnasios; demuestra viabilidad, no un equilibrio exhaustivo del juego.
+El 27 de diciembre de 2026 se verificó `0396973` en local. Pasaron 55 pruebas de Chromium y 29 pruebas unitarias del frontend. También pasaron 59 pruebas seleccionadas de la API y el backend con bases de datos desechables. Las pruebas de navegador cubren registro, compras, persistencia del equipo, recarga del combate, cambios de idioma, anchos de 320/375/414/768/1280 px, primera victoria y desbloqueo, evolución con créditos, repeticiones, salida y entrada, y recuperación de un ataque ya registrado tras perder la respuesta. Una prueba reproducible con estadísticas reales de Kanto verifica una ruta asequible por los seis gimnasios.
 
 Las pruebas deben ejecutarse únicamente en una base separada y migrada cuyo nombre comience por `adventure_test`. Vacían las tablas de aventura y escriben fixtures biológicos allí.
 

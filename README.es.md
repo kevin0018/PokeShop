@@ -9,14 +9,14 @@ PokéShop TV es una teletienda ficticia de Pokémon hecha con Vue 3, TypeScript 
 [Repositorio](https://github.com/kevin0018/PokeShop) · [Demo pública](https://pokeshop-app.duckdns.org) · [Documentación local de la API](http://localhost:8000/docs)
 
 
-[Catálogo con entrenador](docs/catalog-trainer.png) · [Combate de aventura](docs/adventure.png) · [Combate en móvil](docs/adventure-mobile.png)
+[Catálogo de visitantes](docs/catalog-visitor.png) · [Catálogo con entrenador](docs/catalog-trainer.png) · [Combate de aventura](docs/adventure.png) · [Combate en móvil](docs/adventure-mobile.png)
 
 [Centro Pokémon](docs/center.png) · [PC de la colección](docs/collection-pc.png) · [Líderes de gimnasio](docs/gyms.png)
 
 ## Funcionalidades
 
 - `/` — En la primera visita, una Poké Ball se balancea bajo un foco, se abre y libera al protagonista del escaparate. Charizard, Pikachu y Gengar conservan sus animaciones 2D mientras aparecen su ficha y el precio del catálogo. Se puede añadir al carrito desde el plató, cambiar de Pokémon y repetir o saltar la entrada. Con movimiento reducido se abre directamente la oferta estática.
-- `/catalogo` — Tarjetas ilustradas con precios y acceso al carrito. Los accesos por tipo, la búsqueda y los filtros avanzados comparten su estado en la URL. Los entrenadores ven su saldo, los precios en créditos y los Pokémon disponibles para combatir por defecto.
+- `/catalogo` — Los visitantes exploran un atlas ilustrado con hasta tres Pokémon por lámina y precios ficticios en euros. Los entrenadores eligen Pokémon en las estanterías de la tienda. Los accesos por tipo, la búsqueda y los filtros avanzados comparten su estado en la URL. Los entrenadores ven su saldo, los precios en créditos y los Pokémon disponibles para combatir por defecto.
 - `/pokemon/:id`: biología localizada, dimensiones y origen. Las estadísticas se abren desde la esquina superior derecha de la ilustración con hover, foco o toque; un clic fija el popover y Escape, pulsación fuera o Cerrar lo cierran. Las habilidades permanecen en la API, pero se omiten en la vista.
 - `/carrito`: seis productos distintos por página y totales calculados sobre toda la cesta. Eliminar el último producto de una página ajusta a la última válida; cambiar cantidades mantiene la página. IDs y cantidades persisten, independientemente de la paginación del catálogo y los fallos de red. Los entrenadores confirman una compra atómica validada por el servidor; los recibos persistentes evitan cobrar de nuevo tras perder una respuesta. Los visitantes sin sesión mantienen el carrito de demostración en euros.
 - `/aventura`: cuentas por invitación con 1.000 créditos ficticios iniciales. Selecciona y guarda el equipo en un Centro Pokémon; su PC en pixel art abre la colección en cajas de 30 plazas y permite vender con confirmación del reembolso. Entrena a tu equipo en seis gimnasios, elige evoluciones y vuelve a ver los combates terminados. Dos franjas negras dan paso al combate: desaparecen navegación y footer, el escenario del gimnasio ocupa el fondo de la ventana y el indicador de turno abre un historial persistente por turno y participante. Compras, turnos y premios se resuelven en el servidor y se conservan al recargar. [Reglas, acceso, despliegue y pruebas](docs/adventure.es.md).
@@ -90,7 +90,7 @@ El `.env` raíz ignorado guarda `POSTGRES_PASSWORD`; ambos servicios lo referenc
 
 | Endpoint | Comportamiento |
 | --- | --- |
-| `GET /api/v1/pokemon` | `{ items, total }`; `q`, `type`, `region`, `generation`, `forms=all/default/alternative`, `sort`, `currency=credits`, `playable=true`, `limit` (24 por defecto, máximo 100), `offset` |
+| `GET /api/v1/pokemon` | `{ items, total }`; `q`, `habitat=forest/sea/cave`, `type`, `region`, `generation`, `forms=all/default/alternative`, `sort`, `currency=credits`, `playable=true`, `limit` (24 por defecto, máximo 100), `offset` |
 | `/api/v1/pokemon/{id}` | Producto ampliado; 404 si no existe |
 | `/api/v1/pokemon/metadata` | Tipos, generaciones y regiones localizadas disponibles |
 | `/api/v1/pokemon/featured` | Selección editorial |
@@ -98,6 +98,8 @@ El `.env` raíz ignorado guarda `POSTGRES_PASSWORD`; ambos servicios lo referenc
 | `/api/v1/pokemon/recommendations?ids=25` | Cuatro sugerencias disponibles, sin repetir especie, con motivo |
 
 Órdenes: `number`, `name`, `price_asc`, `price_desc`, `weight_asc`, `weight_desc`, `height_asc`, `height_desc`. Las búsquedas numéricas encuentran especies y por tanto incluyen sus formas alternativas. Se conservan los campos anteriores; el contrato tipado completo está en `/docs`.
+
+`currency=credits` solo cambia el orden de los resultados con `price_asc` y `price_desc`. Los precios del catálogo siguen en euros ficticios. `GET /api/v1/adventure/shop` devuelve los precios en créditos ficticios.
 
 Los endpoints de aventura se detallan en [su guía](docs/adventure.es.md) y `/docs`: registro/entrada/salida, entrenador actual, tienda, equipo, compra, venta, evolución, archivo de combates y turnos. La API valida sesión y propiedad.
 
@@ -122,7 +124,7 @@ flowchart LR
   Sync --> DB
 ```
 
-Los filtros, totales y paginación se ejecutan en PostgreSQL. La ordenación de recomendaciones es una política de aplicación independiente del almacenamiento. Los metadatos biológicos multilingües viven en JSONB; las ofertas comerciales tienen restricciones propias y se guardan aparte. El adaptador de demostración permanece únicamente para pruebas aisladas; no sirve el catálogo en ejecución. Redis está preparado, pero este catálogo no lo utiliza.
+PostgreSQL aplica los filtros, calcula los totales y pagina los resultados. Al activar **Con mi saldo**, el navegador compara los precios con el saldo del entrenador y calcula el total y las páginas de las ofertas asequibles. La ordenación de recomendaciones es una política de aplicación independiente del almacenamiento. Los metadatos biológicos multilingües viven en JSONB; las ofertas comerciales tienen restricciones propias y se guardan aparte. El adaptador de demostración permanece únicamente para pruebas aisladas; no sirve el catálogo en ejecución. Redis está preparado, pero este catálogo no lo utiliza.
 
 ```text
 backend/migrations/                     # Versiones Alembic del esquema
@@ -173,7 +175,7 @@ docker compose logs -f
 docker compose down
 ```
 
-La verificación local del 03/10/2026 incluye 25 pruebas de aventura, 22 regresiones anteriores del backend y 19 pruebas unitarias del frontend. Las 33 pruebas de catálogo/carrito/navegador pasaron durante el rediseño; se repitieron comprobaciones específicas tras los cambios posteriores de presentación. El último recorrido de aventura comprueba registro, compra con créditos, cajas del PC y ventas, persistencia del equipo, progresión de gimnasios, recuperación tras perder respuestas, historial, transición de entrada y recuperación de la navegación al salir del combate. Pasan tipos, ESLint y compilaciones de producción.
+El 27 de diciembre de 2026 se verificó `0396973` en local. Pasaron 55 pruebas de Chromium y 29 pruebas unitarias del frontend. También pasaron 59 pruebas seleccionadas de la API y el backend con bases de datos desechables. El recorrido de aventura cubre el registro, la compra con créditos, las cajas del PC y las ventas, el guardado del equipo, la progresión de gimnasios, la recuperación de respuestas perdidas, el historial, la evolución con créditos y las repeticiones de combates.
 
 La cobertura de navegador incluye español/inglés y claro/oscuro a 320/375/414/768/1280 px, comprobando carga y desbordamientos horizontales. Las capturas de `frontend/test-results/` están ignoradas; las imágenes seleccionadas de `docs/` muestran la interfaz local, no acreditan la versión desplegada actualmente.
 
