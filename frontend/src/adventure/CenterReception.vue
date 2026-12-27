@@ -1,116 +1,143 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, HeartPulse, ShoppingBag, UsersRound, Award, X } from 'lucide-vue-next'
-import BattleSprite from './BattleSprite.vue'
+import { HeartPulse } from 'lucide-vue-next'
 import { useAdventureStore, type Recovery } from './store'
 
 const props = defineProps<{ arriving: boolean; disabled: boolean; dirty: boolean }>()
-const emit = defineEmits<{ openPc: []; arrived: []; visit: [station: 'team' | 'gyms'] }>()
-const { t, locale } = useI18n()
+const emit = defineEmits<{ openPc: []; arrived: [] }>()
+const { t } = useI18n()
 const game = useAdventureStore()
 const heading = ref<HTMLElement>()
-const nurse = ref<HTMLDialogElement>()
-const report = ref<Recovery[]>([])
+const report = ref<Recovery[]>()
 const checking = ref(false)
 const failed = ref(false)
-const nextGym = computed(() => game.gyms[game.trainer?.medals.length ?? 0])
-const companion = (id: number) =>
-  game.shop.find((p) => p.id === id) ?? game.trainer?.collection.find((p) => p.id === id)
-const name = (id: number) => {
-  const p = companion(id)
-  return p?.names[locale.value] || p?.name || '#' + id
-}
-const greeting = computed(() => {
+const ready = computed(
+  () =>
+    !!report.value?.length &&
+    report.value.every((p) => p.hp === p.max_hp && p.pp === p.max_pp && !p.condition),
+)
+const message = computed(() => {
   if (game.active) return t('adventure.careBusy')
   if (props.dirty) return t('adventure.careDirty')
   if (!game.trainer?.collection.length) return t('adventure.centerEmpty')
   if (!game.trainer.team.length) return t('adventure.centerPrepare')
-  return t('adventure.careHelp')
+  if (checking.value) return t('adventure.careCheck')
+  if (failed.value) return t('adventure.careFailure')
+  if (ready.value) return t('adventure.careDone') + ' ' + t('adventure.noAilments')
+  if (report.value) return t('adventure.careDetails')
+  return t('adventure.welcome', { name: game.trainer.username })
 })
-async function checkTeam() {
-  if (
-    checking.value ||
-    pending.value ||
-    props.disabled ||
-    props.dirty ||
-    !game.trainer?.team.length
-  )
-    return
-  checking.value = true
-  failed.value = false
-  report.value = []
-  nurse.value?.showModal()
-  try {
-    report.value = (await game.recovery()).items
-  } catch {
-    failed.value = true
-  } finally {
-    checking.value = false
-  }
-}
-const player = ref<HTMLElement>()
-const position = ref<'counter' | 'walking' | 'pc'>('counter')
-const pending = ref(false)
 
-async function openPc() {
+// A check belongs to one saved lineup, including the walk to the counter.
+let revision = 0
+onBeforeUnmount(() => revision++)
+watch([() => game.trainer, () => props.dirty, () => game.active], () => {
+  revision++
+  report.value = undefined
+  failed.value = false
+  checking.value = false
+})
+
+type Destination = 'counter' | 'pc'
+const player = ref<HTMLElement>()
+const position = ref<'lobby' | Destination>('lobby')
+const walking = ref(false)
+const walkingTo = ref<Destination>()
+
+async function walkTo(destination: Destination) {
   const actor = player.value
-  if (!actor || pending.value) return
-  if (position.value === 'pc') {
-    emit('openPc')
-    return
-  }
-  pending.value = true
+  if (!actor || walking.value || checking.value || props.disabled) return false
+  if (position.value === destination) return true
+  walking.value = true
   try {
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       actor.closest('.lobby-map')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-      // Finish entering from the lobby door before turning towards the PC.
-      await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
-      if (!actor.isConnected) return
-      position.value = 'walking'
+      // Wait for the entrance first. The child sprite's stride loops independently.
+      if (props.arriving) {
+        await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
+        if (!actor.isConnected || props.disabled) return false
+      }
+      walkingTo.value = destination
       await nextTick()
       await Promise.allSettled(actor.getAnimations().map((animation) => animation.finished))
     }
-    if (!actor.isConnected) return
+    if (!actor.isConnected || player.value !== actor || props.disabled) return false
     if (props.arriving) emit('arrived')
-    position.value = 'pc'
-    emit('openPc')
+    position.value = destination
+    return true
   } finally {
-    pending.value = false
+    walkingTo.value = undefined
+    walking.value = false
   }
 }
-defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
+
+async function checkTeam(event: MouseEvent) {
+  const team = game.trainer?.team
+  if (
+    event.detail > 1 ||
+    walking.value ||
+    checking.value ||
+    props.disabled ||
+    props.dirty ||
+    !team?.length
+  )
+    return
+  const current = revision
+  failed.value = false
+  report.value = undefined
+  if (
+    !(await walkTo('counter')) ||
+    revision !== current ||
+    props.disabled ||
+    props.dirty ||
+    checking.value
+  )
+    return
+  checking.value = true
+  try {
+    const { items } = await game.recovery()
+    if (revision !== current) return
+    if (items.length === team.length && team.every((id) => items.some((item) => item.id === id)))
+      report.value = items
+    else failed.value = true
+  } catch {
+    if (revision === current) failed.value = true
+  } finally {
+    if (revision === current) checking.value = false
+  }
+}
+
+async function openPc() {
+  if (await walkTo('pc')) emit('openPc')
+}
+defineExpose({ report, walking, focus: () => heading.value?.focus({ preventScroll: true }) })
 </script>
 <template>
-  <section v-if="game.trainer" class="center-hub">
-    <header class="center-sign">
-      <div>
+  <div v-if="game.trainer" class="center-hub">
+    <div class="lobby" :class="{ checking, ready }">
+      <header class="center-sign">
         <span>{{ t('adventure.viridianCity') }}</span>
         <h1 ref="heading" tabindex="-1">{{ t('adventure.pokemonCenter') }}</h1>
-      </div>
-      <div class="trainer-strip">
-        <Award :size="18" aria-hidden="true" />
-        {{ t('adventure.medals', { count: game.trainer.medals.length }) }}
-      </div>
-    </header>
-    <div class="lobby">
+      </header>
       <div class="lobby-map">
         <img src="/studio/viridian-lobby.png" width="240" height="160" alt="" />
         <span
           ref="player"
           aria-hidden="true"
           class="lobby-player"
-          :class="{ arriving: arriving && position === 'counter' }"
+          :class="{ arriving: arriving && position === 'lobby' && !walkingTo }"
           :data-position="position"
+          :data-walking-to="walkingTo"
           @animationend.self="arriving && emit('arrived')"
           ><i></i
         ></span>
         <button
           type="button"
           class="care-access"
-          aria-haspopup="dialog"
-          :disabled="disabled || dirty || checking || !game.trainer.team.length"
-          :aria-disabled="pending"
+          aria-describedby="nurse-status"
+          :disabled="disabled || dirty || !game.trainer.team.length"
+          :aria-disabled="walking || checking || undefined"
           @click="checkTeam"
         >
           <span><HeartPulse :size="14" aria-hidden="true" />{{ t('adventure.care') }}</span>
@@ -119,278 +146,125 @@ defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
           type="button"
           class="pc-access"
           aria-haspopup="dialog"
-          :aria-disabled="pending"
+          :aria-disabled="walking || checking || undefined"
           :disabled="disabled"
           @click="openPc"
         >
           <span>{{ t('adventure.openPc') }}</span>
         </button>
       </div>
-      <div class="center-desk">
-        <div class="nurse-message">
-          <span>{{ t('adventure.nurse') }}</span>
-          <h2>{{ t('adventure.welcome', { name: game.trainer.username }) }}</h2>
-          <p>{{ greeting }}</p>
+      <div class="nurse-message">
+        <div class="nurse-station">
+          <strong><HeartPulse :size="18" aria-hidden="true" />{{ t('adventure.nurse') }}</strong>
+          <span class="station-lights" aria-hidden="true">
+            <i
+              v-for="i in 6"
+              :key="i"
+              :class="{ filled: i <= game.trainer.team.length }"
+              :style="{ animationDelay: (i - 1) * 80 + 'ms' }"
+            ></i>
+          </span>
         </div>
-        <nav class="center-actions" :aria-label="t('adventure.nav')">
-          <button :aria-label="t('adventure.teamTab')" @click="emit('visit', 'team')">
-            <UsersRound aria-hidden="true" />
-            <span
-              >{{ t('adventure.teamTab') }}<small>{{ game.trainer.team.length }} / 6</small></span
-            >
-            <ChevronRight aria-hidden="true" />
-          </button>
-          <slot name="evolutions" />
-          <button :aria-label="t('adventure.gymsTab')" @click="emit('visit', 'gyms')">
-            <Award aria-hidden="true" />
-            <span
-              >{{ t('adventure.gymsTab') }}
-              <small>{{
-                nextGym
-                  ? t('adventure.nextLeader', { leader: nextGym.leader })
-                  : t('adventure.practiceAvailable')
-              }}</small></span
-            >
-            <ChevronRight aria-hidden="true" />
-          </button>
-          <RouterLink to="/catalogo" :aria-label="t('catalog')">
-            <ShoppingBag aria-hidden="true" />
-            <span
-              >{{ t('catalog')
-              }}<small>{{ t('adventure.credits', { amount: game.trainer.credits }) }}</small></span
-            >
-            <ChevronRight aria-hidden="true" />
-          </RouterLink>
-        </nav>
+        <p id="nurse-status" role="status" aria-atomic="true">{{ message }}</p>
       </div>
     </div>
-    <dialog ref="nurse" class="sale-dialog history-dialog care-report" aria-labelledby="care-title">
-      <div class="history-heading">
-        <h2 id="care-title">{{ t('adventure.care') }}</h2>
-        <button class="history-close" :aria-label="t('close')" @click="nurse?.close()">
-          <X :size="18" />
-        </button>
-      </div>
-      <div role="status">
-        <p v-if="checking">{{ t('adventure.careCheck') }}</p>
-        <p v-else-if="failed">{{ t('adventure.careFailure') }}</p>
-        <p v-else-if="!report.length">{{ t('adventure.careEmpty') }}</p>
-        <template v-else>
-          <h3>{{ t('adventure.careDone') }}</h3>
-          <p v-if="report.every((p) => p.hp === p.max_hp && p.pp === p.max_pp && !p.condition)">
-            {{ t('adventure.noAilments') }}
-          </p>
-          <ul>
-            <li v-for="member in report" :key="member.id">
-              <BattleSprite
-                :id="member.id"
-                :name="name(member.id)"
-                :src="companion(member.id)?.image_url || ''"
-                aria-hidden="true"
-              />
-              <div>
-                <strong>{{ name(member.id) }}</strong>
-                <span v-if="member.condition">{{
-                  t('adventure.effects.' + member.condition)
-                }}</span>
-                <p>
-                  {{ member.hp }}/{{ member.max_hp }} {{ t('adventure.hp') }} ·
-                  {{ t('adventure.pp', { current: member.pp, max: member.max_pp }) }}
-                </p>
-              </div>
-              <HeartPulse :size="19" aria-hidden="true" />
-            </li>
-          </ul>
-        </template>
-      </div>
-    </dialog>
-  </section>
+  </div>
 </template>
 <style scoped>
 .center-hub {
-  max-width: 1140px;
-  margin: 0 auto;
-}
-.center-sign {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 6px 0 22px;
-}
-.center-sign span,
-.nurse-message span {
-  font: 700 12px/1.5 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--purple);
-}
-.center-sign h1 {
-  font: 900 clamp(2.4rem, 4.7vw, 3.8rem) / 1 var(--font-display);
-  margin: 2px 0 0;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-}
-.center-sign .trainer-strip {
-  padding: 0 0 5px;
-  color: var(--muted-strong);
-  font-weight: 600;
-  gap: 6px;
-  white-space: nowrap;
+  min-width: 0;
+  container-type: inline-size;
 }
 .lobby {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
-  background: #201e2e;
-  border: 4px solid #292638;
-  border-radius: 16px;
+  background: #2b293c;
+  color: #fff0ce;
+  border: 3px solid #292638;
+  border-radius: 8px;
   overflow: hidden;
-  align-items: center;
-  box-shadow: 0 5px #29263830;
+  box-shadow: 0 4px #29263830;
 }
-.center-desk {
-  color: #fff7e2;
-  align-self: stretch;
+.center-sign {
+  padding: 10px 16px 13px;
+  border-bottom: 3px solid #cd775f;
+}
+.center-sign span,
+.nurse-station strong {
+  color: #ffc48b;
+  font: 700 0.75rem/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.center-sign h1 {
+  margin: 3px 0 0;
+  font: 750 clamp(1.35rem, 6cqi, 2rem) / 1.1 var(--font-mono);
+  letter-spacing: -0.035em;
+}
+.nurse-message {
+  padding: 14px 16px;
+  border-top: 3px solid #cd775f;
+}
+.nurse-station,
+.nurse-station strong,
+.station-lights {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(14px, 1.8vw, 26px);
-  padding: clamp(18px, 2.4vw, 36px);
+  align-items: center;
+  gap: 7px;
 }
-.nurse-message span {
-  color: #ffc585;
-}
-.nurse-message h2 {
-  font: 900 clamp(1.7rem, 2.3vw, 2.45rem) / 1.08 var(--font-display);
-  margin: 5px 0 10px;
-  overflow-wrap: anywhere;
+.nurse-station {
+  justify-content: space-between;
 }
 .nurse-message p {
-  color: #ebe6f4;
-  font-size: 15px;
-  line-height: 1.55;
+  margin-top: 6px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.lobby .center-actions {
-  display: grid;
-  gap: 0;
+.station-lights i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #ffffff66;
 }
-.center-actions > :is(button, a),
-.center-actions :deep(.evolution-trigger) {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 56px;
-  padding: 8px 0;
-  text-align: left;
-  background: none;
-  border: 0;
-  border-top: 1px solid #ffffff36;
-  border-radius: 0;
-  color: #fff4dc;
-  font-size: 17px;
-  font-weight: 650;
-  cursor: pointer;
+.station-lights .filled {
+  background: #ffc48b;
 }
-.center-actions > :is(button, a):hover,
-.center-actions :deep(.evolution-trigger:enabled:hover) {
-  color: #ffcb54;
+.ready .station-lights .filled {
+  background: #83ead2;
+  box-shadow: 0 0 7px #83ead288;
 }
-.center-actions > :is(button, a) > svg:first-child,
-.center-actions :deep(.evolution-trigger svg) {
-  color: #ffcb54;
-  width: 22px;
-  height: 22px;
+.ready .nurse-station strong {
+  color: #83ead2;
 }
-.center-actions > :is(button, a) > svg:last-child,
-.center-actions :deep(.evolution-trigger b) {
-  margin-left: auto;
-}
-.center-actions :deep(.evolution-trigger b) {
-  background: #ffcb54;
-  color: #201e2e;
-}
-.center-actions small {
-  color: #d8cfe6;
-  font-size: 13px;
-  font-weight: 450;
-  margin-left: 10px;
-  display: inline-block;
-}
-.care-report h3 {
-  margin-top: 16px;
-}
-.care-report ul {
-  margin-top: 14px;
-}
-.care-report li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  border-top: 1px solid var(--line);
-  padding: 6px 0;
-}
-.care-report .fighter-figure {
-  width: 50px;
-  aspect-ratio: 1;
-}
-.care-report li p {
-  font: 600 13px/1.6 var(--font-mono);
-}
-.care-report li svg {
-  margin-left: auto;
-  color: var(--purple);
-}
-@media (max-width: 900px) {
-  .center-hub {
-    max-width: 680px;
-  }
-  .lobby {
-    grid-template-columns: 1fr;
-  }
-  .center-desk {
-    padding: 20px;
-  }
+@container (max-width: 420px) {
   .center-sign {
-    margin-bottom: 14px;
+    padding: 6px 12px 9px;
   }
-  .center-sign .trainer-strip {
-    width: auto;
-  }
-  .nurse-message h2 {
-    font-size: 1.65rem;
-    margin: 3px 0 6px;
+  .nurse-message {
+    padding: 10px 12px;
   }
   .nurse-message p {
-    font-size: 14px;
-  }
-  .center-actions > :is(button, a),
-  .center-actions :deep(.evolution-trigger) {
-    min-height: 52px;
-    font-size: 16px;
+    font-size: 0.875rem;
   }
 }
-@media (max-width: 540px) {
-  .center-sign {
-    position: relative;
+@media (min-width: 640px) and (max-width: 959px) {
+  .lobby {
+    display: grid;
+    grid-template-columns: 55% 1fr;
   }
-  .center-sign .trainer-strip {
-    position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 12px;
+  .lobby-map {
+    grid-area: 1/1/3/2;
+    align-self: center;
+  }
+  .center-sign {
+    align-self: end;
+    border-bottom: none;
+    padding-bottom: 8px;
   }
   .center-sign h1 {
-    font-size: clamp(2rem, 9vw, 2.5rem);
+    font-size: 1.45rem;
   }
-  .center-sign span {
-    font-size: 11px;
-  }
-  .center-desk {
-    padding: 16px;
-  }
-  .center-actions small {
-    font-size: 12px;
+  .nurse-message p {
+    font-size: 0.875rem;
   }
 }
 .lobby-map {
@@ -419,8 +293,10 @@ defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
   background: url('/studio/trainer-walk.png') 50% 0/300% 100%;
   image-rendering: pixelated;
 }
-.lobby-player[data-position='pc'],
-.lobby-player[data-position='walking'] {
+.lobby-player[data-position='counter'] {
+  top: 47%;
+}
+.lobby-player[data-position='pc'] {
   left: 76.67%;
   top: 32%;
 }
@@ -430,7 +306,8 @@ defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
   cursor: pointer;
   /* The terminal is the tile immediately to the right of the reception desk. */
   left: 76.67%;
-  top: 18%;
+  /* Keep the label above the hit area, inside even the smallest map. */
+  top: max(48px, 10.5% + 25px, 20%);
   right: auto;
   bottom: auto;
   transform: translate(-50%, -50%);
@@ -447,16 +324,29 @@ defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
 }
 .lobby .care-access {
   left: 40%;
-  top: 20%;
   width: 14%;
 }
-.lobby .care-access:disabled {
+.lobby button:disabled {
+  opacity: 1;
   cursor: default;
-  border-color: transparent;
-  box-shadow: none;
+  border-color: #ffffff66;
 }
-.lobby .care-access:disabled span {
-  display: none;
+.lobby button:disabled span {
+  color: #e0dbea;
+}
+.lobby button:focus-visible {
+  outline: 3px solid #292638;
+  box-shadow: 0 0 0 5px white;
+}
+.lobby.ready .care-access {
+  border-color: #83ead2;
+  box-shadow:
+    0 0 0 2px #292638,
+    0 0 15px 3px #83ead2;
+}
+.lobby.ready .care-access span {
+  background: #83ead2;
+  color: #292638;
 }
 .lobby .care-access span,
 .lobby .pc-access span {
@@ -479,34 +369,73 @@ defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
 .lobby .pc-access:focus-visible {
   background: #fff2a929;
 }
-@media (max-width: 430px) {
-  .lobby .care-access,
-  .lobby .pc-access {
-    top: max(47px, 20%);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .lobby-player[data-position='walking'] {
-    animation: walk-to-pc 1.24s linear both;
+  .checking .station-lights .filled {
+    animation: check-light 0.8s ease-in-out 4;
   }
-  .lobby-player[data-position='walking'] i {
+  .ready .station-lights .filled {
+    animation: check-light 0.35s ease-out;
+  }
+  @keyframes check-light {
+    50% {
+      transform: scale(1.4);
+      background: white;
+    }
+  }
+  .lobby-player[data-position='lobby'][data-walking-to='counter'] {
+    animation: approach-counter 0.34s linear both;
+  }
+  .lobby-player[data-position='lobby'][data-walking-to='counter'] i {
+    animation: arrival-steps 0.34s steps(3);
+  }
+  @keyframes approach-counter {
+    to {
+      top: 47%;
+    }
+  }
+  /* The PC sits beside the desk. Use the same clear aisle in both directions. */
+  .lobby-player:is([data-walking-to='pc'], [data-position='pc'][data-walking-to]) {
+    --aisle: 47%;
+    --vertical-time: 0.29s;
+    --across-delay: 0s;
+    --vertical-delay: 0.76s;
+    animation:
+      cross-aisle 0.76s linear var(--across-delay) both,
+      approach-pc var(--vertical-time) linear var(--vertical-delay) both;
+  }
+  .lobby-player[data-position='lobby'][data-walking-to='pc'] {
+    --aisle: 57%;
+    --vertical-time: 0.48s;
+  }
+  .lobby-player[data-position='pc'][data-walking-to] {
+    --across-delay: var(--vertical-time);
+    --vertical-delay: 0s;
+    animation-direction: reverse;
+  }
+  .lobby-player:is([data-walking-to='pc'], [data-position='pc'][data-walking-to]) i {
     background-image: url('/studio/trainer-pc-walk.png');
     background-size: 300% 200%;
+    background-position-y: 100%;
     animation:
       pc-stride 0.32s steps(3) infinite,
-      pc-turn 1.24s step-end both;
+      face-sideways 0.76s linear var(--across-delay);
   }
-  @keyframes walk-to-pc {
-    0% {
+  .lobby-player[data-position='pc'][data-walking-to] i {
+    transform: scaleX(-1);
+  }
+  @keyframes cross-aisle {
+    from {
       left: 50%;
-      top: 57%;
     }
-    62% {
+    to {
       left: 76.67%;
-      top: 57%;
     }
-    100% {
-      left: 76.67%;
+  }
+  @keyframes approach-pc {
+    from {
+      top: var(--aisle);
+    }
+    to {
       top: 32%;
     }
   }
@@ -518,13 +447,10 @@ defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
       background-position-x: 150%;
     }
   }
-  @keyframes pc-turn {
-    0% {
+  @keyframes face-sideways {
+    from,
+    to {
       background-position-y: 0%;
-    }
-    62%,
-    100% {
-      background-position-y: 100%;
     }
   }
   .lobby-player.arriving {

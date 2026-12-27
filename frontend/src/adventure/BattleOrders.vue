@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeftRight, Flag, Swords } from 'lucide-vue-next'
 import BattleSprite from './BattleSprite.vue'
 import type { Fighter, Move } from './store'
 
@@ -61,10 +60,10 @@ watch(
         :disabled="blocked"
         @click="command = 'moves'"
       >
-        <Swords :size="19" aria-hidden="true" />{{ t('adventure.fight') }}
+        {{ t('adventure.fight') }}
       </button>
       <button :aria-pressed="command === 'team'" :disabled="blocked" @click="command = 'team'">
-        <ArrowLeftRight :size="19" aria-hidden="true" />{{ t('adventure.change') }}
+        {{ t('adventure.change') }}
       </button>
       <button
         class="battle-leave"
@@ -72,7 +71,7 @@ watch(
         aria-haspopup="dialog"
         @click="leaveDialog?.showModal()"
       >
-        <Flag :size="16" aria-hidden="true" />{{ t('adventure.retire') }}
+        {{ t('adventure.retire') }}
       </button>
     </div>
     <div v-if="command === 'moves'" class="battle-moves">
@@ -113,8 +112,13 @@ watch(
       </button>
     </div>
     <div v-else class="battle-party">
-      <p>{{ t('adventure.switchCost') }}</p>
-      <div class="battle-bench" role="group" :aria-label="t('adventure.yourTeam')">
+      <p id="switch-cost">{{ t('adventure.switchCost') }}</p>
+      <div
+        class="battle-bench"
+        role="group"
+        :aria-label="t('adventure.yourTeam')"
+        aria-describedby="switch-cost"
+      >
         <button
           v-for="(member, slot) in roster"
           :key="member.id"
@@ -154,12 +158,14 @@ watch(
     >
       <h2 id="leave-title">{{ t('adventure.confirmSurrender') }}</h2>
       <p id="leave-help">{{ t('adventure.surrenderHelp') }}</p>
-      <button class="button secondary" autofocus @click="leaveDialog?.close()">
-        {{ t('adventure.cancel') }}
-      </button>
-      <button class="button primary" :disabled="blocked" @click="surrender">
-        {{ t('adventure.surrender') }}
-      </button>
+      <div class="leave-actions">
+        <button autofocus @click="leaveDialog?.close()">
+          {{ t('adventure.cancel') }}
+        </button>
+        <button :disabled="blocked" @click="surrender">
+          {{ t('adventure.surrender') }}
+        </button>
+      </div>
     </dialog>
   </div>
 </template>

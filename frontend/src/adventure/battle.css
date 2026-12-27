@@ -2,138 +2,48 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: color-mix(in srgb, var(--pokemon-tint) 20%, var(--paper));
+  background: #2b293c;
 }
 .battle-focused .main-content {
-  width: min(1050px, calc(100% - 44px));
-  padding: clamp(12px, 2.5dvh, 30px) 0;
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 0;
+}
+.battle-screen,
+.turn-sheet {
+  --night: #2b293c;
+  --light: #fff0ce;
+  --gold: #ffc48b;
+  --mint: #85e7d5;
 }
 .battle-screen {
-  --night: #202039;
-  --light: #fff7e2;
-  --gold: #ffcc5d;
-  border: 3px solid var(--night);
-  border-radius: 20px;
-  overflow: hidden;
-  color: var(--light);
+  display: grid;
+  grid-template-rows: minmax(min(88vw, 344px), 1fr) auto;
+  min-height: 100dvh;
   background: var(--night);
-  box-shadow: 0 6px 0 color-mix(in srgb, var(--night) 22%, transparent);
+  color: var(--light);
+}
+.battle-screen button {
+  min-height: 44px;
 }
 .battle-screen button:focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--mint);
   outline-offset: -4px;
 }
-.gym-intro,
-.turn-history-button,
-.turn-history-button span,
-.battle-log,
-.fight-commands button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.gym-intro {
-  padding: 0 20px;
-  min-height: 74px;
-}
-.gym-intro:focus {
-  outline: none;
-}
-.gym-intro .trainer-portrait {
-  width: 70px;
-  height: 70px;
-  object-position: center bottom;
-  align-self: flex-end;
-}
-.gym-intro p,
-.fighter-owner,
-.move-type {
-  font: 700 12px/1.2 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.gym-intro p {
-  color: var(--gold);
-}
-.gym-intro h1,
-.turn-history-button strong,
-.fighter-name strong,
-.battle-result h2,
-.fight-commands button {
-  margin: 0;
-  text-transform: uppercase;
-  font: 900 clamp(1.7rem, 3.2vw, 2.15rem) / 1 var(--font-display);
-  letter-spacing: 0;
-}
-.gym-insignia {
-  margin-left: 6px;
-}
-.turn-history-button {
-  margin-left: auto;
-  min-height: 48px;
-  gap: 16px;
-  padding: 4px 14px;
-  border: 1px solid #ffffff4d;
-  border-radius: 8px;
-}
-.turn-history-button:hover:enabled {
-  background: #ffffff19;
-}
-.turn-history-button strong {
-  font-size: 1.5rem;
-}
-.turn-history-button span {
-  border-left: 1px solid #ffffff4d;
-  padding-left: 14px;
-  font-size: 14px;
-}
 
-/* The court uses the same floor positions as the existing throw and attack animations. */
+/* Sprites, move effects, and throws share the field's coordinate system. */
 .battle-arena {
-  --sky: color-mix(in srgb, var(--pokemon-tint) 40%, var(--light));
-  --floor: color-mix(in srgb, var(--pokemon-tint) 66%, var(--light));
   position: relative;
-  height: clamp(328px, min(48vw, 100dvh - 394px), 510px);
   container-type: size;
   overflow: hidden;
-  background: linear-gradient(var(--sky), var(--light) 41%, var(--floor) 41%, var(--pokemon-tint));
-}
-.gym-backdrop,
-.battle-track {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  background: var(--pokemon-tint);
 }
 .gym-backdrop {
-  height: 75%;
-}
-.arena-floor {
-  fill: none;
-}
-.arena-scenery {
-  fill: color-mix(in srgb, var(--pokemon-tint) 85%, var(--night));
-}
-.arena-lines {
-  fill: none;
-  stroke: var(--night);
-  stroke-width: 4;
-  opacity: 0.16;
-}
-.battle-track {
-  stroke: var(--light);
-  stroke-width: 5;
-  stroke-opacity: 0.45;
-  fill: none;
-}
-.battle-platform {
-  fill: var(--sky);
-  stroke-width: 7;
-  stroke-opacity: 0.9;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 .battle-sprite {
   position: absolute;
@@ -177,74 +87,89 @@
   }
 }
 
-/* Broadcast score ribbons */
+/* Each gauge follows its own side of the field. */
 .fighter-hud {
-  --hp: #40d4a0;
-  --side-color: #ede3ff;
+  --hp: #63e0b0;
+  --side-color: var(--mint);
   position: absolute;
-  width: min(42%, 345px);
-  padding: 10px 24px;
-  background: var(--night);
-  border-inline-end: 6px solid var(--side-color);
-  border-radius: 0 12px 12px 0;
-  box-shadow: 0 4px 0 #20203940;
-  font-size: 14px;
-  line-height: 1.2;
+  width: min(41%, 320px);
+  padding: 12px 18px;
+  background: #29273bf7;
+  border-radius: 8px;
+  color: var(--light);
+  font: 700 14px/1.3 var(--font-mono);
 }
 .fighter-hud[data-health='mid'] {
-  --hp: var(--gold);
+  --hp: #ffcd60;
 }
 .fighter-hud[data-health='low'] {
-  --hp: #ed666f;
+  --hp: #ff797e;
 }
 .enemy-hud {
   --side-color: var(--gold);
-  top: max(8px, min(8%, 44cqh - 131px));
-  left: 0;
+  top: 7%;
+  left: 5%;
 }
 .player-hud {
-  bottom: max(8px, min(8%, 44cqh - 131px));
-  right: 0;
-  border-right: 0;
-  border-left: 6px solid var(--side-color);
-  border-radius: 12px 0 0 12px;
+  bottom: 7%;
+  right: 5%;
 }
 .fighter-name,
 .fighter-points,
 .fighter-owner,
-.fighter-owner span {
+.fighter-owner [role='img'],
+.fighter-owner h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 5px;
 }
-.fighter-owner {
+.fighter-owner,
+.fighter-owner h1 {
   color: var(--side-color);
-  margin-bottom: 4px;
+  font: 700 0.88rem/1.2 var(--font-mono);
+  letter-spacing: 0.025em;
+  margin: 0;
+}
+.fighter-owner h1:focus {
+  outline: none;
+}
+.fighter-owner h1 small {
+  display: block;
+  color: var(--light);
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+.fighter-owner .trainer-portrait {
+  width: 42px;
+  height: 42px;
+  margin: -5px 0 -2px -10px;
 }
 .fighter-owner i {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border: 1px solid var(--side-color);
   border-radius: 50%;
   background: var(--side-color);
 }
 .fighter-owner .fainted {
   background: transparent;
-  opacity: 0.6;
+  opacity: 0.65;
 }
 .fighter-owner .current {
   box-shadow: inset 0 0 0 2px var(--night);
 }
-.fighter-types {
-  color: #ded8ea;
-  font-size: 13px;
-  margin-top: 2px;
+.fighter-name {
+  margin-top: 6px;
+  flex-wrap: wrap;
 }
-.fighter-name span,
-.fighter-points,
-.move-pp {
-  font: 700 14px/1.25 var(--font-mono);
+.fighter-name strong {
+  font-size: clamp(1.2rem, 2.2vw, 1.65rem);
+  letter-spacing: -0.035em;
+}
+.fighter-types {
+  color: #e2dce7;
+  font: 0.875rem/1.3 var(--font-body);
 }
 .fighter-points {
   flex-wrap: wrap;
@@ -260,8 +185,8 @@
   margin: 8px 0 5px;
   border: 0;
   appearance: none;
-  background: #514f64;
-  border-radius: 4px;
+  background: #45445a;
+  border-radius: 5px;
   overflow: hidden;
 }
 .fighter-hud progress::-webkit-progress-bar {
@@ -269,71 +194,96 @@
 }
 .fighter-hud progress::-webkit-progress-value {
   background: var(--hp);
-  transition: width 0.25s;
 }
 .fighter-hud progress::-moz-progress-bar {
   background: var(--hp);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .fighter-hud progress::-webkit-progress-value {
+    transition: width 0.25s;
+  }
+}
 
-.battle-log {
-  min-height: 54px;
-  font-size: 16px;
-  padding: 6px 22px;
+/* The turn transcript and choices stay together beneath the field. */
+.battle-console {
+  width: min(100%, 1140px);
+  padding: 0 24px 18px;
+  margin-inline: auto;
+}
+.gym-intro,
+.turn-history-button,
+.turn-history-button span,
+.fight-commands button,
+.move-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gym-intro {
+  justify-content: space-between;
+  min-height: 60px;
   gap: 12px;
-  line-height: 1.3;
 }
-.battle-log svg,
-.battle-log strong {
+.turn-history-button {
   flex: none;
-  color: var(--gold);
-  margin-right: 5px;
+  gap: 14px;
+  padding: 4px 12px;
+  background: #403d55;
+  border-radius: 6px;
 }
-.battle-log strong {
-  padding-right: 10px;
-  border-right: 1px solid #ffffff4d;
+.turn-history-button strong {
+  font: 700 0.94rem var(--font-mono);
 }
-.battle-bench button:disabled,
-.battle-moves button:disabled {
-  opacity: 0.73;
+.turn-history-button span {
+  font-size: 0.875rem;
+  color: var(--mint);
 }
-.battle-bench button:disabled .fighter-figure {
-  filter: grayscale(1);
-}
-.move-compact {
-  display: none;
+.battle-log {
+  font: 600 1.08rem/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
 }
 .battle-orders {
   display: grid;
-  grid-template-columns: 19% minmax(0, 1fr);
-  gap: 12px;
-  padding: 0 12px 12px;
+  grid-template-columns: minmax(150px, 19%) minmax(0, 1fr);
+  gap: 14px;
 }
 .fight-commands {
   display: grid;
-  gap: 8px;
-  grid-template-rows: 1fr 1fr minmax(44px, auto);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 6px;
 }
 .fight-commands button {
-  font-size: 1.4rem;
-  padding: 4px 16px;
-  min-height: 44px;
-  border-radius: 8px;
-  background: #3c3958;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font: bold 1.1rem var(--font-mono);
+}
+.fight-commands button::before {
+  content: '';
+  width: 0.55em;
+  height: 0.8em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  opacity: 0;
+}
+.fight-commands [aria-pressed='true']::before {
+  opacity: 1;
 }
 .fight-commands [aria-pressed='true'] {
-  background: var(--gold);
+  background: var(--light);
   color: var(--night);
 }
 .fight-commands .battle-leave {
-  background: transparent;
-  text-transform: none;
-  font: 600 14px var(--font-body);
+  color: #d7d1e4;
+  font-size: 0.95rem;
+  font-weight: 500;
 }
-.fight-commands button:hover:enabled {
-  box-shadow: inset 0 0 0 2px currentColor;
+.turn-history-button:hover:enabled,
+.fight-commands button:not([aria-pressed='true']):hover:enabled {
+  background: #514e67;
 }
-.battle-screen .fight-commands [aria-pressed='true']:focus-visible {
-  outline-color: var(--night);
+.battle-screen .fight-commands [aria-pressed='true']:focus-visible,
+.battle-screen :is(.battle-moves, .battle-bench) button:focus-visible {
+  outline-color: #582c81;
 }
 .battle-moves,
 .battle-bench {
@@ -344,28 +294,47 @@
 }
 .battle-moves button,
 .battle-bench button {
-  border-radius: 9px;
+  border-radius: 7px;
   text-align: left;
-  background: var(--surface);
-  color: var(--ink);
+  background: #fffbef;
+  color: var(--night);
   line-height: 1.25;
 }
 .battle-moves button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px;
-  padding: 10px 16px;
-  min-height: 96px;
-  border-left: 7px solid var(--pokemon-tint);
-  background: color-mix(in srgb, var(--pokemon-tint) 12%, var(--surface));
+  gap: 3px 8px;
+  padding: 9px 16px;
+  min-height: 86px;
+  background: color-mix(in srgb, var(--pokemon-tint) 18%, #fffdf6);
+}
+.battle-bench button:disabled,
+.battle-moves button:disabled {
+  opacity: 0.76;
+}
+.battle-bench button:disabled .fighter-figure {
+  filter: grayscale(1);
+}
+.move-compact {
+  display: none;
 }
 .move-details {
   display: contents;
 }
+.move-type,
+.move-pp {
+  font: 700 0.83rem/1.25 var(--font-mono);
+}
 .move-type {
   grid-area: 1 / 1;
-  color: var(--muted-strong);
+}
+.move-type::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pokemon-tint);
 }
 .move-pp {
   grid-area: 1 / 2;
@@ -373,7 +342,7 @@
 }
 .battle-moves strong {
   grid-area: 2 / 1 / 3 / -1;
-  font-size: clamp(1.05rem, 2vw, 1.32rem);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
   letter-spacing: -0.02em;
 }
 .move-strength {
@@ -381,7 +350,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 10px;
-  color: var(--muted-strong);
+  color: #574e61;
   font-size: 13px;
 }
 .move-effect-label {
@@ -392,17 +361,13 @@
 }
 .battle-moves .struggle {
   grid-column: 1/-1;
-  border-color: var(--gold);
 }
 .struggle span {
-  grid-row: 3;
+  grid-area: 3 / 1 / 4 / -1;
 }
 .battle-moves button:hover:enabled,
 .battle-bench button:hover:enabled {
-  background: color-mix(in srgb, var(--pokemon-tint) 35%, var(--surface));
-}
-.battle-screen :is(.battle-moves, .battle-bench) button:focus-visible {
-  outline-color: var(--purple);
+  background: color-mix(in srgb, var(--pokemon-tint) 42%, white);
 }
 .battle-party p {
   margin-bottom: 6px;
@@ -416,7 +381,7 @@
   gap: 10px;
   align-items: center;
   padding: 8px 12px;
-  min-height: 80px;
+  min-height: 74px;
 }
 .battle-bench .fighter-figure {
   width: 46px;
@@ -434,61 +399,115 @@
   font-size: 13px;
 }
 .battle-bench small {
-  color: var(--muted-strong);
+  color: #574e61;
   font-size: 12px;
 }
 .battle-result {
   display: flex;
   align-items: center;
   gap: 18px;
-  margin: 0 12px 12px;
-  border-radius: 9px;
-  padding: 22px;
-  background: var(--surface);
-  color: var(--ink);
+  padding: 16px 0;
+  min-height: 156px;
 }
 .battle-result img,
 .battle-result button {
   flex: none;
 }
+.battle-result h2 {
+  font: 750 1.55rem/1.2 var(--font-mono);
+  color: var(--mint);
+}
 .battle-result p {
   font-size: 14px;
   margin-top: 5px;
 }
-.battle-result button {
+.battle-result .button {
   margin-left: auto;
+  background: var(--light);
+  color: var(--night);
 }
-.leave-confirm h2 {
-  font-size: 1.35rem;
+.battle-result .button:focus-visible {
+  outline-color: var(--night);
+}
+.sale-dialog:is(.leave-confirm, .turn-sheet) {
+  --inset: clamp(14px, 3vw, 22px);
+  inset: auto 0 0;
+  max-width: 100%;
+  max-height: 82dvh;
+  width: min(100%, 560px);
+  padding: var(--inset);
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--night);
+  color: var(--light);
+}
+.leave-confirm h2,
+.turn-sheet .history-heading h2 {
+  font: 700 1.15rem/1.2 var(--font-mono);
+}
+.leave-confirm p {
+  margin: 8px 0 16px;
+  font-size: 0.94rem;
+}
+.leave-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.leave-actions button,
+.turn-sheet .history-close {
+  padding: 6px;
+  background: #48465e;
+  color: var(--light);
+  font: 700 0.88rem/1.3 var(--font-mono);
+  border: 0;
+  border-radius: 6px;
+}
+.leave-actions button:first-child {
+  background: var(--light);
+  color: var(--night);
+}
+.leave-actions button:first-child:focus-visible {
+  outline-color: #582c81;
+}
+.turn-sheet .history-close:focus-visible {
+  outline-color: var(--mint);
+  outline-offset: -4px;
 }
 .turn-sheet .history-heading {
   position: sticky;
-  top: -24px;
-  margin: -24px -24px 0;
-  padding: 10px 24px;
-  background: var(--night, #202039);
-  color: #fff7e2;
+  top: calc(-1 * var(--inset));
+  margin-top: calc(-1 * var(--inset));
+  padding-block: 10px;
+  background: var(--night);
 }
-.turn-sheet .history-heading h2 {
-  font: 900 1.6rem/1 var(--font-display);
-  text-transform: uppercase;
-}
-.turn-sheet .history-turn li strong {
-  color: var(--purple);
+.turn-sheet .history-turn {
+  margin-top: 16px;
+  padding-top: 0;
+  border: 0;
 }
 .turn-sheet .history-turn:first-child {
-  border-top: 0;
-  padding-top: 0;
+  margin-top: 4px;
 }
-@media (min-width: 931px) {
+.turn-sheet .history-turn h3 {
+  color: var(--gold);
+  font: bold 0.94rem/1.3 var(--font-mono);
+  margin-bottom: 4px;
+}
+.turn-sheet .history-turn li {
+  grid-template-columns: 5em minmax(0, 1fr);
+  padding: 4px 0;
+  font-size: 0.875rem;
+}
+.turn-sheet .history-turn li strong {
+  color: var(--mint);
+}
+@media (min-width: 931px) and (min-height: 531px) {
   .battle-moves button:has(.move-effect-label) strong {
     grid-column: 1;
   }
 }
-@media (max-width: 930px) {
-  .battle-orders {
-    grid-template-columns: 152px minmax(0, 1fr);
-  }
+@media (max-width: 930px), (max-height: 530px) {
   .battle-moves button {
     padding: 8px 12px;
   }
@@ -504,73 +523,32 @@
     padding: 10px 14px;
   }
 }
-@media (max-width: 740px) {
-  .battle-focused .main-content {
-    width: min(98%, calc(100% - 18px));
-    padding: 10px 0;
-  }
-  .battle-screen {
-    border-radius: 12px;
-  }
-  .gym-intro {
-    padding: 0 10px 0 2px;
-    min-height: 60px;
-    gap: 6px;
-  }
-  .gym-intro .trainer-portrait {
-    width: 52px;
-    height: 52px;
-  }
-  .gym-intro h1 {
-    font-size: 1.6rem;
-  }
-  .gym-insignia {
-    width: 28px;
-    height: 28px;
-    margin: 0;
-  }
-  .turn-history-button {
-    flex-direction: column;
-    padding: 4px 10px;
-    gap: 1px;
-    min-height: 44px;
-  }
-  .turn-history-button span {
-    border: 0;
-    padding: 0;
-    font-size: 12px;
-    gap: 4px;
-  }
-  .turn-history-button strong {
-    font-size: 1.1rem;
-  }
-  .battle-arena {
-    height: clamp(256px, min(72vw, 100dvh - 420px), 358px);
+@media (max-width: 740px), (max-height: 530px) {
+  .battle-console {
+    padding: 0 10px max(10px, env(safe-area-inset-bottom));
   }
   .fighter-hud {
-    padding: 8px 10px;
-    width: 48%;
-    border-width: 4px;
+    width: 46%;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .enemy-hud {
+    left: 2.5%;
+  }
+  .player-hud {
+    right: 2.5%;
   }
   .fighter-owner,
-  .gym-intro p,
-  .move-type {
-    font-size: 11px;
+  .fighter-owner h1,
+  .fighter-types {
+    font-size: 12px;
   }
   .fighter-owner i {
     width: 8px;
     height: 8px;
   }
   .fighter-name strong {
-    font-size: 1.4rem;
-  }
-  .fighter-name span,
-  .fighter-points,
-  .move-pp {
-    font-size: 12px;
-  }
-  .fighter-types {
-    font-size: 12px;
+    font-size: 1.12rem;
   }
   .fighter-hud progress {
     margin: 6px 0 4px;
@@ -582,54 +560,58 @@
   .enemy-sprite {
     width: min(47%, calc(44cqh / var(--sprite-scale)));
   }
-  .battle-log {
-    min-height: 56px;
-    padding: 6px 10px;
+  .gym-intro {
+    gap: 8px;
+    padding: 6px 0;
+  }
+  .turn-history-button {
     gap: 6px;
-    font-size: 14px;
+    padding: 5px 9px;
+  }
+  .turn-history-button strong {
+    font-size: 0.82rem;
+  }
+  .battle-log {
+    font-size: 0.92rem;
   }
   .battle-orders {
     grid-template-columns: 1fr;
     gap: 8px;
-    padding: 0 6px 6px;
   }
   .fight-commands {
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: repeat(3, 1fr);
     grid-template-rows: auto;
     gap: 4px;
   }
-  .fight-commands button {
-    gap: 6px;
-    padding: 6px 12px;
+  .fight-commands button,
+  .fight-commands .battle-leave {
+    gap: 5px;
+    padding: 5px 2px;
     justify-content: center;
-    font-size: 1.15rem;
+    font-size: 0.925rem;
+  }
+  .fight-commands button:not([aria-pressed='true'])::before {
+    display: none;
   }
   .battle-moves,
   .battle-bench {
     gap: 6px;
   }
   .battle-moves button {
-    min-height: 95px;
     padding: 8px 10px;
     gap: 3px;
-    border-width: 0 0 0 5px;
   }
   .battle-result {
     flex-wrap: wrap;
     gap: 12px;
-    padding: 16px;
   }
-  .battle-result button {
+  .battle-result .button {
     margin: 0;
   }
 }
-@media (max-width: 475px) {
-  .battle-moves button {
-    padding: 8px;
-  }
-  .battle-moves strong {
-    font-size: 1rem;
-  }
+@media (max-width: 550px), (max-height: 530px) {
+  .fighter-owner h1 small,
+  .turn-history-button .history-label,
   .move-strength {
     position: absolute;
     clip-path: inset(50%);
@@ -637,11 +619,27 @@
     height: 1px;
     overflow: hidden;
   }
+  .fighter-owner .trainer-portrait {
+    width: 32px;
+    height: 32px;
+    margin-left: -6px;
+  }
+  .battle-moves button {
+    padding: 8px;
+  }
   .move-compact {
     display: block;
     grid-area: 3 / 1 / 4 / -1;
-    color: var(--muted-strong);
+    color: #574e61;
     font-size: 12px;
+  }
+  .move-type,
+  .move-pp {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .battle-moves strong {
+    font-size: 1rem;
   }
   .battle-bench button {
     padding: 6px;
@@ -654,11 +652,8 @@
   .battle-bench span span {
     font-size: 12px;
   }
-  .fighter-name strong {
-    font-size: 1.15rem;
-  }
   .fighter-hud {
-    padding: 6px 7px;
+    padding: 8px;
   }
   .fighter-points {
     gap: 2px;
@@ -668,60 +663,39 @@
     margin: 0;
   }
 }
-@media (max-width: 369px) {
-  .gym-insignia {
-    display: none;
-  }
-  .gym-intro .trainer-portrait {
-    width: 40px;
-  }
-  .battle-focused .main-content {
-    width: 100%;
-    padding: 0;
-  }
-  .battle-screen {
-    border-radius: 0;
-    border-width: 2px;
+@media (max-width: 389px), (max-height: 530px) {
+  .battle-console {
+    padding-inline: 6px;
   }
   .battle-log {
-    min-height: 48px;
-    font-size: 13px;
+    font-size: 0.86rem;
   }
-  .gym-intro {
-    min-height: 52px;
+  .fighter-owner [role='img'] {
+    gap: 3px;
   }
-  .battle-arena {
-    height: 232px;
+  .fighter-owner h1 {
+    font-size: 11px;
+    letter-spacing: 0;
+    gap: 2px;
   }
-  .enemy-hud {
-    top: 3%;
-  }
-  .player-hud {
-    bottom: 3%;
+  .fighter-name {
+    gap: 3px;
   }
   .fighter-name strong {
-    font-size: 1.05rem;
+    font-size: 0.96rem;
   }
   .fighter-name span,
-  .fighter-types {
+  .fighter-types,
+  .move-type,
+  .move-pp {
     font-size: 11px;
   }
   .fighter-hud .battle-condition {
     font-size: 10px;
   }
-  .fight-commands button {
-    padding: 6px;
-  }
-  .move-pp {
-    font-size: 11px;
-  }
-  .move-type {
-    font-size: 10px;
-    letter-spacing: 0;
-  }
   .battle-moves button {
     min-height: 82px;
-    padding: 5px 6px;
+    padding: 6px;
     gap: 1px;
   }
   .battle-bench button {
@@ -729,5 +703,117 @@
   }
   .battle-bench .fighter-figure {
     width: 30px;
+  }
+}
+
+/* Short screens keep room above the player for the opposing gauge. */
+@media (max-height: 700px) {
+  .battle-screen {
+    grid-template-rows: minmax(230px, 1fr) auto;
+  }
+  .enemy-hud {
+    top: 3%;
+  }
+  .player-hud {
+    bottom: 3%;
+  }
+  .fighter-hud {
+    padding-block: 6px;
+    font-size: 12px;
+  }
+  .fighter-owner .trainer-portrait {
+    width: 30px;
+    height: 30px;
+    margin-block: -3px;
+  }
+  .fighter-name {
+    margin-top: 2px;
+  }
+  .fighter-name strong {
+    font-size: min(4.7vw, 1.1rem);
+  }
+  .fighter-hud progress {
+    margin: 4px 0;
+    height: 8px;
+  }
+  .player-sprite {
+    width: min(47%, calc(45cqh / var(--sprite-scale)));
+  }
+  .battle-console {
+    padding-bottom: 6px;
+  }
+  .gym-intro {
+    padding-block: 4px;
+    min-height: 52px;
+  }
+  .battle-party p {
+    margin-bottom: 3px;
+    font-size: 13px;
+  }
+  .battle-bench {
+    grid-auto-rows: auto;
+    gap: 4px;
+  }
+  .battle-bench button {
+    min-height: 56px;
+    padding: 4px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .battle-bench .fighter-figure {
+    width: 32px;
+  }
+  .battle-bench button small,
+  .battle-bench span span {
+    display: inline;
+    font-size: 11px;
+  }
+  .battle-bench button small {
+    margin-right: 5px;
+  }
+  .battle-bench .battle-condition {
+    display: block;
+    width: fit-content;
+    font-size: 10px;
+  }
+}
+@media (min-width: 741px) and (531px <= height <= 700px) {
+  .battle-bench {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fight-commands {
+    gap: 4px;
+  }
+  .battle-moves button {
+    min-height: 72px;
+    padding-block: 5px;
+    gap: 1px 5px;
+  }
+}
+@media (min-width: 568px) and (max-height: 530px) {
+  .battle-screen {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr) clamp(308px, 42vw, 420px);
+  }
+  .battle-console {
+    align-self: center;
+  }
+  .battle-log {
+    font-size: 0.8rem;
+  }
+  .fighter-owner h1 {
+    flex-wrap: wrap;
+  }
+  .fighter-owner .trainer-portrait {
+    display: none;
+  }
+  .fighter-owner {
+    flex-wrap: wrap;
+  }
+  .fighter-hud {
+    padding-inline: 6px;
+  }
+  .fighter-name strong {
+    font-size: 0.94rem;
   }
 }

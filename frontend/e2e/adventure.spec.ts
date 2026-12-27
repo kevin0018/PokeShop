@@ -1,10 +1,42 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 
 async function checkBattleWidths(page: Page) {
+  const arena = page.locator('.battle-arena')
+  const moves = page.locator('.battle-moves button')
+  const gauges = arena.getByRole('progressbar', { name: /.+: \d+ (?:de|of) \d+ (?:PS|HP)$/ })
   for (const width of [320, 375, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    for (const button of await page.locator('.battle-moves button').all()) {
+    await expect(gauges).toHaveCount(2)
+    await expect(moves.first()).toBeVisible()
+    const overflow = await arena.or(moves).evaluateAll((elements) =>
+      elements
+        .filter((el) => {
+          const box = el.getBoundingClientRect()
+          const parent = el.parentElement!.getBoundingClientRect()
+          return (
+            box.left < Math.max(parent.left, 0) - 1 ||
+            box.right > Math.min(parent.right, innerWidth) + 1 ||
+            (el.matches('button') && el.scrollWidth > el.clientWidth + 1)
+          )
+        })
+        .map((el) => el.getAttribute('aria-label') || el.className),
+    )
+    expect(overflow, `Horizontal overflow at ${width}px`).toEqual([])
+    const borders = await page
+      .locator('.battle-screen, .fighter-hud, .battle-moves button')
+      .evaluateAll((elements) =>
+        elements
+          .filter((el) => {
+            const style = getComputedStyle(el)
+            const edges = [style.borderTopWidth, style.borderLeftWidth, style.borderRightWidth]
+            if (!el.matches('button')) edges.push(style.borderBottomWidth)
+            return edges.some((edge) => parseFloat(edge) > 0)
+          })
+          .map((el) => el.getAttribute('aria-label') || el.className),
+      )
+    expect(borders, `Decorative borders at ${width}px`).toEqual([])
+    for (const button of await moves.all()) {
       const box = await button.boundingBox()
       expect(box!.height).toBeGreaterThanOrEqual(44)
     }
@@ -71,13 +103,14 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
     .fill(process.env.PLAYWRIGHT_ADVENTURE_CODE!)
   await page.getByRole('button', { name: 'Crear entrenador', exact: true }).last().click()
   await expect(page.getByRole('heading', { name: 'Centro Pokémon' })).toBeVisible()
-  await expect(page.locator('.team-slot')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /Mi equipo/, level: 2 })).toBeVisible()
+  await expect(page.locator('.team-slot .empty-slot-access')).toHaveCount(6)
   await expect(page.locator('.care-access')).toBeDisabled()
   await expect(page.locator('.trainer-strip')).not.toContainText('créditos')
   await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click()
   await expect(page.getByRole('menu')).toContainText('1000 créditos')
   await page.keyboard.press('Escape')
-  await page.locator('.center-actions').getByRole('link', { name: 'Catálogo' }).click()
+  await page.locator('.trainer-navigation').getByRole('link', { name: 'Catálogo' }).click()
   await expect(page).toHaveURL(/\/catalogo/)
   await expect(page.locator('.catalog-trainer')).toContainText('1000 créditos')
   await expect(page.locator('.catalog-pager')).toContainText('26 Pokémon')
@@ -194,7 +227,8 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.screenshot({ path: testInfo.outputPath('catalog-trainer.png'), fullPage: true })
   await page.getByRole('link', { name: 'Mi equipo', exact: true }).click()
   await expect(page).toHaveURL(/tab=team/)
-  await expect(page.locator('.center-hub')).toHaveCount(0)
+  await expect(page.locator('.center-hub .lobby-map')).toBeVisible()
+  await expect(page.locator('.team-slot')).toHaveCount(6)
   await page.getByRole('button', { name: 'Gestionar colección', exact: true }).click()
   await expect(page.locator('.pc-box-grid > div')).toHaveCount(30)
   await page.getByRole('button', { name: 'Caja 2', exact: true }).click()
@@ -303,7 +337,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await expect(page.locator('.trainer-strip')).toBeHidden()
   await expect(page.locator('.site-header')).toBeHidden()
   await expect(page.locator('.site-footer')).toBeHidden()
-  await expect(page.locator('.adventure-rules')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Ayuda de aventura' })).toHaveCount(0)
   await expect(page.locator('.battle-arena')).toHaveAttribute('data-type', 'roca')
   await expect(page.locator('.player-sprite')).toHaveAttribute('data-view', 'back')
   await page.reload()
@@ -328,6 +362,12 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.keyboard.press('Escape')
   await expect(forfeit).toBeFocused()
   await page.getByRole('button', { name: 'Luchar', exact: true }).click()
+  await forfeit.focus()
+  await page.keyboard.press('Tab')
+  const firstMove = page.locator('.battle-moves button').first()
+  await expect(firstMove).toBeFocused()
+  await expect(firstMove).not.toHaveCSS('outline-style', 'none')
+  await expect(firstMove).not.toHaveCSS('outline-width', '0px')
   await expect(page.locator('.gym-intro')).toContainText('Turno 1')
   expect(commandRequests).not.toContainEqual(expect.stringMatching(/^POST .*\/turns$/))
   page.off('request', recordTurn)
@@ -417,7 +457,7 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.getByLabel('Contraseña', { exact: true }).fill('adventure-test-password')
   await page.getByRole('button', { name: 'Entrar', exact: true }).last().click()
   await expect(page.locator('.trainer-strip')).toContainText('1 / 6 medallas')
-  await page.getByRole('button', { name: 'Mi equipo', exact: true }).click()
+  await expect(page.locator('.team-slot.occupied')).toHaveCount(3)
   await page.getByRole('button', { name: 'Gestionar colección', exact: true }).click()
   await page.getByRole('button', { name: /Vender a Charmander/ }).click()
   await expect(page.getByRole('dialog', { name: 'Vender Pokémon', exact: true })).toContainText(
@@ -446,14 +486,26 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   await page.getByRole('button', { name: 'Gestionar colección', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Seleccionar a Charmander' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Centro', exact: true }).click()
   await expect(page).toHaveURL(/\/aventura$/)
-  await page.getByRole('button', { name: 'Curación' }).click()
-  const checkup = page.getByRole('dialog', { name: 'Curación' })
+  const care = page.getByRole('button', { name: 'Curación' })
+  const checkup = page.locator('.nurse-message').getByRole('status')
+  const readings = page.locator('.team-slot .slot-recovery')
+  const recovery = page.waitForResponse('**/api/v1/adventure/recovery')
+  await care.click()
+  const response = await recovery
+  expect(response.request().method()).toBe('GET')
+  expect(response.status()).toBe(200)
   await expect(checkup).toContainText('PS y PP completos')
-  await expect(checkup.getByRole('listitem')).toHaveCount(2)
-  await expect(checkup.getByRole('listitem').first()).toContainText('Bulbasaur')
-  await page.keyboard.press('Escape')
+  await expect(care).toBeFocused()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.team-slot > strong')).toHaveText(['Bulbasaur', 'Squirtle'])
+  await expect(readings).toHaveCount(2)
+  const { items } = await response.json()
+  expect(items).toHaveLength(2)
+  for (const [index, item] of items.entries()) {
+    await expect(readings.nth(index)).toContainText(`${item.hp}/${item.max_hp}`)
+    await expect(readings.nth(index)).toContainText(`${item.pp}/${item.max_pp}`)
+  }
   await page.getByRole('button', { name: /Evoluciones/ }).click()
   await page.getByRole('button', { name: 'Evolucionar de Bulbasaur a Ivysaur' }).click()
   await expect(page.locator('.evolution-quote dd')).toHaveText([
@@ -472,9 +524,12 @@ test('invited trainer buys a team, resumes a battle and earns the first badge', 
   })
   await expect(page.getByRole('dialog')).toContainText('Bulbasaur ha evolucionado a Ivysaur')
   await page.keyboard.press('Escape')
+  await expect(readings).toHaveCount(0)
+  await expect(checkup).not.toContainText('PS y PP completos')
   await page.reload()
-  await expect(page.locator('.center-actions')).toContainText('520 créditos')
-  await page.getByRole('button', { name: 'Mi equipo', exact: true }).click()
+  await account.click()
+  await expect(page.getByRole('menu')).toContainText('520 créditos')
+  await page.keyboard.press('Escape')
   await expect(page.locator('.team-slot > strong')).toHaveText(['Ivysaur', 'Squirtle'])
   await expect(page.locator('.team-slot').first()).toContainText('Nivel 51')
   await page.getByRole('button', { name: /Evoluciones/ }).click()
